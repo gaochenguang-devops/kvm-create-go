@@ -11,40 +11,44 @@ import (
 	"github.com/spf13/cobra"
 )
 
-type SshFlag struct {
-	user     string
-	password string
-	port     int
-}
-
 var Ok bool
-
-var sshFlag SshFlag
 
 // runCmd represents the run command
 func RunCmd() *cobra.Command {
+	runFlags := utils.RunFlags{}
 	var runCmd = &cobra.Command{
 		Use:   "create",
 		Short: "运行kvm虚拟机",
 		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.  example: ./vm create -a`,
-		Run: func(cmd *cobra.Command, args []string) {
-			if Ok {
-				pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
-				if err != nil {
-					logger.Log.Error(err)
-				} else {
-					utils.VmAllCreate(pms, sshFlag.user, sshFlag.password, sshFlag.port)
-				}
-
-			} else {
-				fmt.Print("please use kvmcreate create -a  OR  kvmcreate create --all")
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !Ok {
+				return fmt.Errorf("运行命令错误，命令示例：kvmcreate create -y ")
 			}
-
+			return runWithArgs(&runFlags)
 		},
 	}
-	runCmd.Flags().StringVarP(&sshFlag.user, "user", "u", "root", "ssh用户名")
-	runCmd.Flags().StringVarP(&sshFlag.password, "password", "p", "1", "ssh密码")
-	runCmd.Flags().IntVarP(&sshFlag.port, "port", "P", 22, "ssh端口")
-	runCmd.Flags().BoolVarP(&Ok, "all", "a", false, "是否开始创建。默认False")
+	runCmd.Flags().StringVarP(&runFlags.Hosts, "limit", "l", "", "指定单台pm创建所属的vm")
+	runCmd.Flags().StringVarP(&runFlags.User, "user", "u", "root", "ssh用户名")
+	runCmd.Flags().StringVarP(&runFlags.Password, "password", "p", "1", "ssh密码")
+	runCmd.Flags().IntVarP(&runFlags.Port, "port", "P", 22, "ssh端口")
+	runCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
 	return runCmd
+
+}
+
+func runWithArgs(runFlags *utils.RunFlags) error {
+	//获取pms
+	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
+	if err != nil {
+		logger.Log.Error(err)
+		return err
+	}
+	//指定主机ip参数不为空
+	if len(runFlags.Hosts) != 0 {
+		//正常则单台创建
+		utils.VmSingleCreate(pms, runFlags)
+	} else {
+		utils.VmAllCreate(pms, runFlags)
+	}
+	return err
 }

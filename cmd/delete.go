@@ -13,23 +13,39 @@ import (
 
 // runCmd represents the run command
 func DelCmd() *cobra.Command {
+	delFlags := utils.RunFlags{}
 	var delCmd = &cobra.Command{
 		Use:   "delete",
 		Short: "删除kvm虚拟机",
 		Long:  `通过excel和脚本，实现批量kvm虚拟机删除.`,
-		Run: func(cmd *cobra.Command, args []string) {
-			if Ok {
-				pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
-				if err != nil {
-					logger.Log.Error(err)
-				} else {
-					utils.VmAllDelete(pms, sshFlag.user, sshFlag.password, sshFlag.port)
-				}
-			} else {
-				fmt.Print("please use kvmcreate delete -a  OR  kvmcreate delete --all")
+		RunE: func(cmd *cobra.Command, args []string) error {
+			if !Ok {
+				return fmt.Errorf("运行命令错误，命令示例：kvmcreate delete  -y ")
 			}
+			return delWithArgs(&delFlags)
 		},
 	}
-	delCmd.Flags().BoolVarP(&Ok, "all", "a", false, "是否开始全部删除。默认False")
+	delCmd.Flags().StringVarP(&delFlags.Hosts, "limit", "l", "", "指定pm删除所属的vm")
+	delCmd.Flags().StringVarP(&delFlags.User, "user", "u", "root", "ssh用户名")
+	delCmd.Flags().StringVarP(&delFlags.Password, "password", "p", "1", "ssh密码")
+	delCmd.Flags().IntVarP(&delFlags.Port, "port", "P", 22, "ssh端口")
+	delCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
 	return delCmd
+}
+
+func delWithArgs(delFlags *utils.RunFlags) error {
+	//获取pms
+	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
+	if err != nil {
+		logger.Log.Error(err)
+		return err
+	}
+	//指定主机ip参数不为空
+	if len(delFlags.Hosts) != 0 {
+		//正常则单台删除
+		utils.VmSingleDelete(pms, delFlags)
+	} else {
+		utils.VmAllDelete(pms, delFlags)
+	}
+	return err
 }
