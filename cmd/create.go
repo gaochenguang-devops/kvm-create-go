@@ -28,13 +28,12 @@ func RunCmd() *cobra.Command {
 		Short: "运行kvm虚拟机",
 		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.  example: ./vm create -a`,
 		Run: func(cmd *cobra.Command, args []string) {
-			option := "create"
 			if Ok {
 				pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 				if err != nil {
 					logger.Log.Error(err)
 				} else {
-					utils.VmAllCreate(pms, option, sshFlag.user, sshFlag.password, sshFlag.port)
+					utils.VmAllCreate(pms, sshFlag.user, sshFlag.password, sshFlag.port)
 				}
 
 			} else {

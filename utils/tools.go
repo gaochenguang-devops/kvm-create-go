@@ -103,8 +103,8 @@ func CountDirFiles(dirName string) int {
 	return count
 }
 
-// 判断文件是否存在
-func IsFileExist(sshClient *ssh.Client, remoteFilePath string) error {
+// 判断文件或者目录是否存在
+func IsFileOrDirExist(sshClient *ssh.Client, remoteFilePath string) error {
 	sftpClient := Getsftpclient(sshClient)
 	defer sftpClient.Close()
 	_, err := sftpClient.Stat(remoteFilePath)
