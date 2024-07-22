@@ -70,7 +70,7 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 	}
 }
 func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
-	cmd := "/usr/bin/virsh list --all  |grep -w " + vm.Hostname + " | wc -l"
+	cmd := "sudo /usr/bin/virsh list --all  |grep -w " + vm.Hostname + " | wc -l"
 	info, _, _ := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 	err := IsFileOrDirExist(sshClient, path)
 	if err != nil {
@@ -78,9 +78,9 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 		return err
 	} else {
 		if RemoveNewLine(info) == "1" {
-			dis_auto_start := "/usr/bin/virsh autostart --disable " + vm.Hostname
-			destroy := "/usr/bin/virsh destroy " + vm.Hostname
-			un_define := "/usr/bin/virsh undefine " + vm.Hostname
+			dis_auto_start := "sudo /usr/bin/virsh autostart --disable " + vm.Hostname
+			destroy := "sudo /usr/bin/virsh destroy " + vm.Hostname
+			un_define := "sudo /usr/bin/virsh undefine " + vm.Hostname
 			commands := []string{dis_auto_start, destroy, un_define}
 			for _, cmd := range commands {
 				_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
@@ -88,12 +88,12 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 					logger.Log.Error(err)
 				}
 			}
-			rm_vm := "/usr/bin/rm -rf " + path
+			rm_vm := "sudo /usr/bin/rm -rf " + path
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 
 			logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP: ", vm.Ip[0].Mip, " 清理完成---------------")
 		} else if RemoveNewLine(info) != "1" {
-			rm_vm := "/usr/bin/rm -rf " + path
+			rm_vm := "sudo /usr/bin/rm -rf " + path
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 			logger.Log.Warn("-----------虚拟机："+vm.Hostname+": 不存在，目录", path, " 存在，已清理----")
 		}

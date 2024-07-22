@@ -139,10 +139,10 @@ func VmAllCreate(pms map[string][]variable.Vm, runFlags *variable.RunFlags) {
 
 // 虚机启动
 func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
-	chown_qemu := "chown qemu.qemu -R " + path
-	define := "/usr/bin/virsh define " + depath
-	start := "/usr/bin/virsh start " + vm.Hostname
-	auto_start := "/usr/bin/virsh autostart " + vm.Hostname
+	chown_qemu := "sudo chown qemu.qemu -R " + path
+	define := "sudo /usr/bin/virsh define " + depath
+	start := "sudo /usr/bin/virsh start " + vm.Hostname
+	auto_start := "sudo /usr/bin/virsh autostart " + vm.Hostname
 	commands := []string{chown_qemu, define, start, auto_start}
 	for _, cmd := range commands {
 		_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
@@ -159,7 +159,7 @@ func DefineAndStart(sshClient *ssh.Client, host string, path string, depath stri
 func GenerateIso(sshclient *ssh.Client, host net.IP, dst string, src string) error {
 	err := IsFileOrDirExist(sshclient, dst)
 	if err != nil {
-		cmd := "/usr/bin/genisoimage -J -R -o  " + dst + "  " + src
+		cmd := "sudo /usr/bin/genisoimage -J -R -o  " + dst + "  " + src
 		// cmd, _ := fmt.Printf("/usr/bin/genisoimage -J -R -o %s %s", dst, src)
 		_, _, err := ExecCmdBySSH(sshclient, host, cmd)
 		return err
@@ -180,11 +180,11 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 
 		err := IsFileOrDirExist(sshclient, br)
 		if err != nil {
-			cmd_br := "/usr/sbin/brctl addbr br" + value.Vlan
-			cmd_br_up := "/usr/sbin/ip link set br" + value.Vlan + " up"
-			cmd_bond := "/usr/sbin/vconfig add " + value.Net + "." + value.Vlan
-			cmd_bond_up := "/usr/sbin/ip link set " + value.Net + "." + value.Vlan + " up"
-			cmd_add_br_bond := "/usr/sbin/brctl addif br" + value.Vlan + " " + value.Net + "." + value.Vlan
+			cmd_br := "sudo /usr/sbin/brctl addbr br" + value.Vlan
+			cmd_br_up := "sudo /usr/sbin/ip link set br" + value.Vlan + " up"
+			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + "." + value.Vlan
+			cmd_bond_up := "sudo /usr/sbin/ip link set " + value.Net + "." + value.Vlan + " up"
+			cmd_add_br_bond := "sudo /usr/sbin/brctl addif br" + value.Vlan + " " + value.Net + "." + value.Vlan
 			commands := []string{cmd_br, cmd_br_up, cmd_bond, cmd_bond_up, cmd_add_br_bond}
 			for _, cmd := range commands {
 				_, _, err := ExecCmdBySSH(sshclient, host, cmd)
@@ -204,7 +204,7 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 
 // 系统盘扩容
 func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile string) {
-	cmd := "/usr/bin/qemu-img  info " + dstfile + " |grep virtual|awk '{print $3}'"
+	cmd := "sudo /usr/bin/qemu-img  info " + dstfile + " |grep virtual|awk '{print $3}'"
 	srcsize, _, err := ExecCmdBySSH(sshclient, host, cmd)
 	src_size, _ := strconv.Atoi(RemoveNewLine(srcsize))
 	if err != nil {
@@ -214,7 +214,7 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 		logger.Log.Debug("系统盘大小大于预期或相等，无需处理 大小：", dstsize)
 	} else if dstsize > src_size {
 		diffsize := dstsize - src_size
-		cmd = "/usr/bin/qemu-img  resize " + srcsize + " +" + strconv.Itoa(diffsize) + "G"
+		cmd = "sudo /usr/bin/qemu-img  resize " + srcsize + " +" + strconv.Itoa(diffsize) + "G"
 		ExecCmdBySSH(sshclient, host, cmd)
 	}
 }
@@ -232,7 +232,7 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 	remote_vm_deploy_init_sh := remote_vm_deploy_init + "init.sh"
 	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/init.iso"
 
-	judge := "/usr/bin/virsh list --all |grep -w " + vm.Hostname + " | wc -l"
+	judge := "sudo /usr/bin/virsh list --all |grep -w " + vm.Hostname + " | wc -l"
 	info, _, _ := ExecCmdBySSH(ssh_client, net.IP(host), judge)
 	if RemoveNewLine(info) != "1" {
 		logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 开始创建---------------")
@@ -270,7 +270,7 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 		remote_vm_sys_disk := remote_vm_dir + "/sys_disk"
 		err = IsFileOrDirExist(ssh_client, remote_vm_sys_disk)
 		if err != nil {
-			cmd := "/usr/bin/cp -a " + variable.Remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
+			cmd := "sudo /usr/bin/cp -a " + variable.Remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
 			_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
 			SysdiskExtend(ssh_client, net.IP(host), vm.Os_disk, remote_vm_sys_disk)
 		} else {
@@ -283,7 +283,7 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 		if vm.Data_disk > 0 {
 			err = IsFileOrDirExist(ssh_client, remote_vm_data_disk)
 			if err != nil {
-				cmd := "/usr/bin/qemu-img create -f qcow2 " + remote_vm_data_disk + " " + data_disk_size
+				cmd := "sudo /usr/bin/qemu-img create -f qcow2 " + remote_vm_data_disk + " " + data_disk_size
 				_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
 			} else {
 				logger.Log.Info(remote_vm_data_disk, "已存在")

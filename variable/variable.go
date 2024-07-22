@@ -1,5 +1,12 @@
 package variable
 
+import (
+	"bufio"
+	"fmt"
+	"os"
+	"strings"
+)
+
 type Pm struct {
 	Pm_manage_ip string
 	Vm           []Vm
@@ -32,8 +39,6 @@ type RunFlags struct {
 type Commands struct {
 	Command string
 }
-
-const remote_vm_cache_dir = "/apps/vmimages/.cache/"
 
 const X86_tem = `{{if contains .Os "arm"}}
 <domain type='kvm'>
@@ -174,14 +179,42 @@ var Init_sh string
 
 func init() {
 	// 初始化map，在这里也可以预先填充map的初始值
+	// OsMap["bclinux_euler21_qcow2"] = "bclinux-for-Euler-21.10-200G.x86_64.qcow2"
+	// OsMap["bclinux_euler21_arm_qcow2"] = "bclinux-for-Euler-21.10-200G.aarch64.qcow2"
+	// OsMap["bclinux_qcow2"] = "bclinux7.6-200G.qcow2"
+	// OsMap["bclinux_hg_qcow2"] = "bclinux7.6_ForHygon-200G.qcow2"
+	// OsMap["bclinux_hg_ldk_qcow2"] = "bclinux7.6LDK_ForHygon-200G.qcow2"
+	// OsMap["windows_server_qcow2"] = "Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2"
+	// OsMap["bclinux8_qcow2"] = "bclinux8-2-500G.qcow2"
+	// OsMap["bclinux_ldk_qcow2"] = "bclinux7-6-LDK-500G.qcow2"
+
+	// 创建一个空的map来存储文件路径
 	OsMap = make(map[string]string)
-	OsMap["bclinux_euler21_qcow2"] = "bclinux-for-Euler-21.10-200G.x86_64.qcow2"
-	OsMap["bclinux_euler21_arm_qcow2"] = "bclinux-for-Euler-21.10-200G.aarch64.qcow2"
-	OsMap["bclinux_qcow2"] = "bclinux7.6-200G.qcow2"
-	OsMap["bclinux_hg_qcow2"] = "bclinux7.6_ForHygon-200G.qcow2"
-	OsMap["bclinux_hg_ldk_qcow2"] = "bclinux7.6LDK_ForHygon-200G.qcow2"
-	OsMap["windows_server_qcow2"] = "Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2"
-	OsMap["bclinux8_qcow2"] = "bclinux8-2-500G.qcow2"
-	OsMap["bclinux_ldk_qcow2"] = "bclinux7-6-LDK-500G.qcow2"
+	// 打开文件
+	file, err := os.Open("files/map.txt")
+	if err != nil {
+		fmt.Println("无法打开文件:", err)
+		return
+	}
+	defer file.Close()
+
+	// 创建一个扫描器来读取文件内容
+	scanner := bufio.NewScanner(file)
+	for scanner.Scan() {
+		line := scanner.Text()
+		// 假设每一行的格式为 key=value，使用等号分隔键和值
+		parts := strings.Split(line, "=")
+		if len(parts) == 2 {
+			key := strings.TrimSpace(parts[0])   // 去除键名前后的空格
+			value := strings.TrimSpace(parts[1]) // 去除值前后的空格
+			OsMap[key] = value                   // 将键值对存入map中
+		} else {
+			fmt.Println("无法解析的行:", line)
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		fmt.Println("读取文件时出错:", err)
+	}
 
 }

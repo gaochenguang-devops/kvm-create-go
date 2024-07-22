@@ -6,6 +6,7 @@
 ├── files
 │   ├── bridge-utils-1.5-9.el7.x86_64.rpm       //网桥安装包
 │   ├── init.sh                                 //虚机初始化脚本
+│   ├── map.txt                                 //镜像映射，可修改
 │   └── vconfig-1.9-16.el7.x86_64.rpm           //vlan工具
 ├── kvmcreate                                   //虚机创建脚本
 ├── parameter.xlsx                              //虚机信息
@@ -19,14 +20,14 @@
 
 ```
 缺省操作系统qcow2缩写         缺省操作系统qcow2完整名称
-bclinux_qcow2	           bclinux7.6-200G.qcow2
-bclinux_ldk_qcow2	       bclinux7-6-LDK-500G.qcow2
-bclinux_hg_qcow2	       bclinux7.6_ForHygon-200G.qcow2
-bclinux_hg_ldk_qcow2	   bclinux7.6LDK_ForHygon-200G.qcow2
-windows_server_qcow2	   Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
-bclinux8_qcow2	            bclinux8-2-500G.qcow2
-bclinux_euler21_qcow2	    bclinux-for-Euler-21.10-200G.x86_64.qcow2
-bclinux_euler21_arm_qcow2	bclinux-for-Euler-21.10-200G.aarch64.qcow2
+bclinux_qcow2=bclinux7.6-200G.qcow2
+bclinux_ldk_qcow2=bclinux7-6-LDK-500G.qcow2
+bclinux_hg_qcow2=bclinux7.6_ForHygon-200G.qcow2
+bclinux_hg_ldk_qcow2=bclinux7.6LDK_ForHygon-200G.qcow2
+windows_server_qcow2=Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
+bclinux8_qcow2=bclinux8-2-500G.qcow2
+bclinux_euler21_qcow2=bclinux-for-Euler-21.10-200G.x86_64.qcow2
+bclinux_euler21_arm_qcow2=bclinux-for-Euler-21.10-200G.aarch64.qcow2
 
 ```
 
@@ -68,20 +69,18 @@ cd vm-create && chmod +x kvmcreate && mv kvmcreate /usr/bin/
 #### 1）安装虚拟化环境
 
 ```
-[root@k8s-master-3 vm-create]# kvmcreate install -a
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate install -y 
 time="2024-07-18 17:33:29" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"
 time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM安装完成···········" line="utils/install.go:28"
 
 ```
 
-
-
 #### 2）创建虚机
 
 ```
-[root@k8s-master-2 vm-create]# kvmcreate create --help
-通过excel和脚本，实现批量kvm虚拟机创建.  example: ./vm create -a
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate create --help
+通过excel和脚本，实现批量kvm虚拟机创建.  example: kvmcreate create -y
 
 Usage:
   kvmcreate create [flags]
@@ -99,7 +98,7 @@ Global Flags:
 
 可选密码、端口
 
-[root@k8s-master-3 vm-create]# kvmcreate create -a
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate create -y
 time="2024-07-18 17:33:44" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:44" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3开始创建---------------" line="utils/createanddelete.go:43"
 time="2024-07-18 17:33:45" level=info msg="----------虚拟机：EULER-TEST-3   创建完成---------" line="utils/createanddelete.go:128"
@@ -110,14 +109,31 @@ time="2024-07-18 17:33:45" level=info msg="----------虚拟机：EULER-TEST-3   
 #### **3）删除虚机（危险操作）**
 
 ```
-[root@k8s-master-3 vm-create]# kvmcreate delete  -a
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go help delete          
+通过excel和脚本，实现批量kvm虚拟机删除.
+
+Usage:
+  kvmcreate delete [flags]
+
+Flags:
+  -h, --help              help for delete
+  -l, --limit string      指定pm删除所属的vm
+  -p, --password string   ssh密码 (default "1")
+  -P, --port int          ssh端口 (default 22)
+  -u, --user string       ssh用户名 (default "root")
+  -y, --verify            确认是否开始创建。默认False
+
+Global Flags:
+      --config string   config file (default is ./parameter.xlsx)
+  -d, --debug           turn on debug mode
+[root@k8s-master-3 vm-create]# kvmcreate delete  -y
 time="2024-07-18 17:33:54" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:54" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3 开始删除---------------" line="utils/createanddelete.go:107"
 time="2024-07-18 17:33:54" level=info msg="-----------虚拟机：EULER-TEST-3:  清理完成---------" line="utils/createanddelete.go:148
 
 ```
 
-4)执行shell命令
+#### 4) 执行shell命令
 
 ```shell
 [root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go help shell

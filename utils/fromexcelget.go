@@ -24,13 +24,13 @@ func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 		if i >= 2 {
 			var pm variable.Pm
 			var vm variable.Vm
-			pm.Pm_manage_ip = row[0]
-			vm.Hostname = row[1]
-			vm.Os = row[2]
+			pm.Pm_manage_ip = CleanField(row[0])
+			vm.Hostname = CleanField(row[1])
+			vm.Os = CleanField(row[2])
 			//cpu 内存 系统盘 数据盘
 			for i := 3; i <= 6; i++ { // 假设这一行只处理列3到列6的数据，根据实际需求调整范围
 				// if row[i] != ""
-				intValue, err := strconv.Atoi(row[i])
+				intValue, err := strconv.Atoi(CleanField(row[i]))
 				if err == nil { // 检查转换是否成功
 					switch i { // 根据列的位置设置vm的不同字段
 					case 3: // CPU 值的位置
@@ -51,12 +51,12 @@ func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 			vmIpIndex := 0
 			//获取网络信息，ip、vlan、网关、mac、网卡、掩码
 			for i := 7; i <= 24; i += 6 { // 步长为6，因为每个Ip结构体有六个字段数据，假设连续存储在一个数组或者类似结构中
-				vmIp[vmIpIndex].Mip = row[i]       // 使用循环变量i来获取每个Ip所需的数据字段值赋值给对应的Ip结构体实例
-				vmIp[vmIpIndex].Vlan = row[i+1]    // 从下一个索引开始获取第二个字段的值等...以此类推
-				vmIp[vmIpIndex].Gateway = row[i+2] // 可以考虑加入一些错误检查机制来确保数据的完整性或正确性（可选）
-				vmIp[vmIpIndex].Mac = row[i+3]
-				vmIp[vmIpIndex].Net = row[i+4]
-				vmIp[vmIpIndex].Netmask = row[i+5] // 根据你的数据结构进行调整循环变量和索引的计算方式
+				vmIp[vmIpIndex].Mip = CleanField(row[i])       // 使用循环变量i来获取每个Ip所需的数据字段值赋值给对应的Ip结构体实例
+				vmIp[vmIpIndex].Vlan = CleanField(row[i+1])    // 从下一个索引开始获取第二个字段的值等...以此类推
+				vmIp[vmIpIndex].Gateway = CleanField(row[i+2]) // 可以考虑加入一些错误检查机制来确保数据的完整性或正确性（可选）
+				vmIp[vmIpIndex].Mac = CleanField(row[i+3])
+				vmIp[vmIpIndex].Net = CleanField(row[i+4])
+				vmIp[vmIpIndex].Netmask = CleanField(row[i+5]) // 根据你的数据结构进行调整循环变量和索引的计算方式
 				if isValidIP(vmIp[vmIpIndex].Mip) {
 					vm.Ip = append(vm.Ip, vmIp[vmIpIndex])
 					vmIpIndex += 1

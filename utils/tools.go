@@ -44,7 +44,7 @@ func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stder
 }
 
 const (
-	Md5sumCmd = "md5sum %s | cut -d\" \" -f1"
+	Md5sumCmd = "sudo md5sum %s | cut -d\" \" -f1"
 )
 
 func MD5(body []byte) string {
@@ -125,7 +125,7 @@ func IsDirExistCreate(sshClient *ssh.Client, remoteFilePath string) error {
 	_, err := sftpClient.Stat(remoteFilePath)
 	if err != nil {
 		if err := sftpClient.MkdirAll(remoteFilePath); err != nil {
-			logger.Log.Fatal(err)
+			logger.Log.Fatal(remoteFilePath, err)
 		} else {
 			logger.Log.Debug(remoteFilePath + " 创建完成")
 		}
@@ -251,4 +251,16 @@ func IPToInt(v string) *big.Int {
 func NextIP(ip string) net.IP {
 	i := IPToInt(ip)
 	return i.Add(i, big.NewInt(1)).Bytes()
+}
+
+// 清理字符串，包括去除首尾空格、去除换行符和去除所有空格
+func CleanField(str string) string {
+	// 去除首尾空格
+	str = strings.TrimSpace(str)
+	// 去除换行符
+	str = strings.ReplaceAll(str, "\n", "")
+	// 去除所有空格
+	str = strings.ReplaceAll(str, " ", "")
+
+	return str
 }

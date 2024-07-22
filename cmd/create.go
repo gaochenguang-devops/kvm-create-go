@@ -20,7 +20,7 @@ func RunCmd() *cobra.Command {
 	var runCmd = &cobra.Command{
 		Use:   "create",
 		Short: "运行kvm虚拟机",
-		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.  example: ./vm create -a`,
+		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误，命令示例：kvmcreate create -y ")
