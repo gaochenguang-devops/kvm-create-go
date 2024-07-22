@@ -213,14 +213,12 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 	cmd := "sudo /usr/bin/qemu-img  info " + dstfile + " |grep virtual|awk '{print $3}'"
 	srcsize, _, err := ExecCmdBySSH(sshclient, host, cmd)
 	src_size, _ := strconv.Atoi(strings.TrimSuffix(RemoveNewLine(srcsize), "G"))
-	logger.Log.Info(srcsize, src_size)
 	if err != nil {
 		logger.Log.Error(err)
 	}
 	if dstsize <= src_size {
 		logger.Log.Debug("系统盘大小大于预期或相等，无需处理 大小：", dstsize)
 	} else if dstsize > src_size {
-		logger.Log.Info(dstsize, src_size)
 		diffsize := dstsize - src_size
 		cmd = "sudo /usr/bin/qemu-img  resize " + dstfile + " +" + strconv.Itoa(diffsize) + "G"
 		ExecCmdBySSH(sshclient, host, cmd)
