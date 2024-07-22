@@ -102,8 +102,6 @@ Global Flags:
 time="2024-07-18 17:33:44" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:44" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3开始创建---------------" line="utils/createanddelete.go:43"
 time="2024-07-18 17:33:45" level=info msg="----------虚拟机：EULER-TEST-3   创建完成---------" line="utils/createanddelete.go:128"
-
-
 ```
 
 
