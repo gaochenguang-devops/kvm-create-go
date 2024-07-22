@@ -45,3 +45,5 @@ archives:
       owner: root
     files:
       - README.md
+      - files/*
+      - LICENSE
