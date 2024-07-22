@@ -210,7 +210,7 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 		logger.Log.Debug("系统盘大小大于预期或相等，无需处理 大小：", dstsize)
 	} else if dstsize > src_size {
 		diffsize := dstsize - src_size
-		cmd = "/usr/bin/qemu-img  resize " + dstfile + " +" + strconv.Itoa(diffsize) + "G"
+		cmd = "/usr/bin/qemu-img  resize " + srcsize + " +" + strconv.Itoa(diffsize) + "G"
 		ExecCmdBySSH(sshclient, host, cmd)
 	}
 }
