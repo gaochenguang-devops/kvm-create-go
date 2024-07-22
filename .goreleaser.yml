@@ -21,6 +21,10 @@ builds:
         goarch: arm
       - goos: windows
         goarch: arm64
+    ldflags:
+     - -X vm/version.version={{.Version}}
+     - -X vm/version.buildDate={{.Date}}
+    
 
 checksum:
   name_template: "checksums.txt"
