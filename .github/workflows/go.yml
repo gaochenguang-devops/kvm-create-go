@@ -1,49 +1,32 @@
-# This workflow will build a golang project
-# For more information see: https://docs.github.com/en/actions/automating-builds-and-tests/building-and-testing-go
+name: go-releaser
 
-name: Go
+permissions:
+  contents: write
+  id-token: write
+  packages: write
 
 on:
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    tags: [ 'v*' ]
 
 jobs:
-
-  build:
+  goreleaser:
     runs-on: ubuntu-latest
+    env:
+      flags: ''
     steps:
-    - uses: actions/checkout@v4
-
-    - name: Set up Go
-      uses: actions/setup-go@v4
-      with:
-        go-version: '1.21.7'
-
-    - name: Build
-      run: go build -o kvm-create-go main.go 
-
-    - run: mkdir staging && cp kvm-create-go staging
-    - name: Create GitHub Release
-      id: create_release
-      uses: actions/create-release@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        tag_name: ${{ github.ref }}
-        release_name: Release-${{ github.ref }}
-        draft: false
-        prerelease: false
-   
-    - run: zip  ${{ github.ref_name }}.zip staging/*
-   
-    - name: Upload go to Release
-      uses: actions/upload-release-asset@v1
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-      with:
-        upload_url: ${{ steps.create_release.outputs.upload_url }}
-        asset_path:  ${{ github.ref_name }}.zip
-        asset_name:  ${{ github.ref_name }}.zip
-        asset_content_type: application/zip
+      - name: Checkout
+        uses: actions/checkout@v3
+      - name: Set up Go
+        uses: actions/setup-go@v3
+        with:
+          go-version: 1.21.7
+          cache: true
+      - name: Run GoReleaser
+        uses: goreleaser/goreleaser-action@v5
+        with:
+          distribution: goreleaser
+          version: latest
+          args: release --clean ${{ env.flags }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
