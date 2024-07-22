@@ -22,7 +22,14 @@ type Vm struct {
 	Data_disk int
 	Ip        []Ip
 }
+type RunFlags struct {
+	User     string
+	Password string
+	Port     int
+	Hosts    string
+}
 
+const remote_vm_cache_dir = "/apps/vmimages/.cache/"
 const X86_tem = `{{if contains .Os "arm"}}
 <domain type='kvm'>
     <name>{{.Hostname}}</name>
@@ -120,12 +127,12 @@ const X86_tem = `{{if contains .Os "arm"}}
 	<console type='pty'>
 		<target type='serial' port='0'/>
 	</console>
-</devices>
-<features>
-	<acpi/>
-</features>
-<clock offset='localtime'/>
-</domain>
+	</devices>
+	<features>
+		<acpi/>
+	</features>
+	<clock offset='localtime'/>
+	</domain>
 {{end}}
 `
 const Net_tem = `HOSTNAME={{.Hostname}}{{range $index,$item:= .Ip}}

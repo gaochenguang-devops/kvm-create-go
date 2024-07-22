@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"io"
+	"math/big"
 	"net"
 	"os"
 	"path/filepath"
@@ -160,4 +161,93 @@ func IsFileExistCreate(sshClient *ssh.Client, remoteFilePath string, text string
 func isValidIP(ip string) bool {
 	parsedIP := net.ParseIP(ip)
 	return parsedIP != nil
+}
+
+// 判断ip段 ip格式
+func ValidateIPStr(inputStr string) ([]string, []string) {
+	var normal []string
+	var abor []string
+	if len(inputStr) == 0 {
+		return normal, abor
+	}
+	// 2. validate if it is IP list, like 192.168.0.5,192.168.0.6,192.168.0.7
+	for _, ip := range strings.Split(inputStr, ",") {
+		if net.ParseIP(ip) == nil {
+			abor = append(abor, ip)
+		} else {
+			normal = append(normal, ip)
+		}
+	}
+	return normal, abor
+}
+
+func IPStrsToIPs(ipStrs []string) []net.IP {
+	if ipStrs == nil {
+		return nil
+	}
+
+	var result []net.IP
+	for _, ipStr := range ipStrs {
+		if ipStr == "" {
+			continue
+		}
+		result = append(result, net.ParseIP(ipStr))
+	}
+	return result
+}
+
+// TransferToIPList transfer network segment string to ip list string
+func TransferToIPList(ipStr string) (string, error) {
+	var result []string
+	var ips = strings.Split(ipStr, "-")
+	if ipStr == "" || !strings.Contains(ipStr, "-") || strings.Contains(ipStr, ",") {
+		return ipStr, nil
+	}
+	if len(ips) != 2 {
+		return "", fmt.Errorf("input IP(%s) is invalid, IP range format must be xxx.xxx.xxx.1-xxx.xxx.xxx.2", ipStr)
+	}
+	if returnedIP := net.ParseIP(ips[0]); returnedIP == nil {
+		return "", fmt.Errorf("failed tp parse IP(%s)", ips[0])
+	}
+	if returnedIP := net.ParseIP(ips[1]); returnedIP == nil {
+		return "", fmt.Errorf("failed tp parse IP(%s)", ips[1])
+	}
+
+	//ips[0],ips[1] = 192.168.56.3, 192.168.56.7;  result = [192.168.56.3, 192.168.56.4, 192.168.56.5, 192.168.56.6, 192.168.56.7]
+	for res := CompareIP(ips[0], ips[1]); res <= 0; {
+		result = append(result, ips[0])
+		ips[0] = NextIP(ips[0]).String()
+		res = CompareIP(ips[0], ips[1])
+	}
+	if len(result) == 0 {
+		return "", fmt.Errorf("input IP(%s) is invalid", ipStr)
+	}
+	return strings.Join(result, ","), nil
+}
+
+func CompareIP(v1, v2 string) int {
+	i := IPToInt(v1)
+	j := IPToInt(v2)
+
+	if i == nil {
+		return 2
+	}
+	if j == nil {
+		return 2
+	}
+
+	return i.Cmp(j)
+}
+
+func IPToInt(v string) *big.Int {
+	ip := net.ParseIP(v).To4()
+	if val := ip.To4(); val != nil {
+		return big.NewInt(0).SetBytes(val)
+	}
+	return big.NewInt(0).SetBytes(ip.To16())
+}
+
+func NextIP(ip string) net.IP {
+	i := IPToInt(ip)
+	return i.Add(i, big.NewInt(1)).Bytes()
 }
