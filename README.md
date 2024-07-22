@@ -33,7 +33,7 @@ bclinux_euler21_arm_qcow2	bclinux-for-Euler-21.10-200G.aarch64.qcow2
 ### 3 使用
 
 ```
-[root@k8s-master-2 vm-create]# kvmcreate --help
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go --help
 
 	这是一个虚拟机创建脚本，可以一键完成kvm虚拟机创建
 
@@ -46,6 +46,7 @@ Available Commands:
   delete      删除kvm虚拟机
   help        Help about any command
   install     安装kvm包
+  shell       执行shell命令
   version     version
 
 Flags:
@@ -114,5 +115,60 @@ time="2024-07-18 17:33:54" level=info msg="SSH 连接建立完成" line="utils/s
 time="2024-07-18 17:33:54" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3 开始删除---------------" line="utils/createanddelete.go:107"
 time="2024-07-18 17:33:54" level=info msg="-----------虚拟机：EULER-TEST-3:  清理完成---------" line="utils/createanddelete.go:148
 
+```
+
+4)执行shell命令
+
+```shell
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go help shell
+kvm-create-go shell -c "ip a"
+
+Usage:
+  kvmcreate shell [flags]
+
+Flags:
+  -c, --commond string    需要执行的shell命令
+  -h, --help              help for shell
+  -l, --limit string      指定pm
+  -p, --password string   ssh密码 (default "1")
+  -P, --port int          ssh端口 (default 22)
+  -u, --user string       ssh用户名 (default "root")
+
+Global Flags:
+      --config string   config file (default is ./parameter.xlsx)
+  -d, --debug           turn on debug mode
+
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go shell -c 'ip a'
+time="2024-07-22 12:32:46" level=info msg="主机：192.168.10.202 连接建立完成" line="utils/sshsftp.go:42"
+1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+    inet6 ::1/128 scope host
+       valid_lft forever preferred_lft forever
+2: ens33: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc pfifo_fast state UP group default qlen 1000
+    link/ether 00:0c:29:33:70:91 brd ff:ff:ff:ff:ff:ff
+    inet 192.168.10.202/24 brd 192.168.10.255 scope global ens33
+       valid_lft forever preferred_lft forever
+    inet6 fe80::20c:29ff:fe33:7091/64 scope link
+       valid_lft forever preferred_lft forever
+3: bond0: <NO-CARRIER,BROADCAST,MULTICAST,MASTER,UP> mtu 1500 qdisc noqueue state DOWN group default qlen 1000
+    link/ether ca:91:97:a4:59:80 brd ff:ff:ff:ff:ff:ff
+4: bond1: <NO-CARRIER,BROADCAST,MULTICAST,MASTER,UP> mtu 1500 qdisc noqueue state DOWN group default qlen 1000
+    link/ether fa:74:74:81:90:94 brd ff:ff:ff:ff:ff:ff
+5: bond2: <NO-CARRIER,BROADCAST,MULTICAST,MASTER,UP> mtu 1500 qdisc noqueue state DOWN group default qlen 1000
+    link/ether 1e:4d:00:ff:fc:97 brd ff:ff:ff:ff:ff:ff
+6: br100: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/ether be:c8:9b:c5:8d:e7 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::bcc8:9bff:fec5:8de7/64 scope link
+       valid_lft forever preferred_lft forever
+7: br200: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/ether be:08:d9:2c:88:bf brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::bc08:d9ff:fe2c:88bf/64 scope link
+       valid_lft forever preferred_lft forever
+8: br300: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/ether e2:b1:9a:1c:a6:48 brd ff:ff:ff:ff:ff:ff
+    inet6 fe80::e0b1:9aff:fe1c:a648/64 scope link
+       valid_lft forever preferred_lft forever
 ```
 

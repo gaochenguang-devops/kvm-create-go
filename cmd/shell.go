@@ -7,19 +7,25 @@ import (
 	"fmt"
 	"vm/logger"
 	"vm/utils"
+	"vm/variable"
 
 	"github.com/spf13/cobra"
 )
 
 func ShellCmd() *cobra.Command {
-	shellFlags := &utils.RunFlags{}
-	com := &utils.Commands{}
+	shellFlags := &variable.RunFlags{}
+	com := &variable.Commands{}
 	var shellCmd = &cobra.Command{
 		Use:   "shell",
 		Short: "执行shell命令",
-		Long:  `kvm-create-go shell -s "ip a"`,
+		Long:  `kvm-create-go shell -c "ip a"`,
 		Run: func(cmd *cobra.Command, args []string) {
-			shellWithArgs(shellFlags, com)
+			if com.Command != "" {
+				shellWithArgs(shellFlags, com)
+			} else {
+				fmt.Print("shell命令不能为空")
+			}
+
 		},
 	}
 	shellCmd.Flags().StringVarP(&shellFlags.Hosts, "limit", "l", "", "指定pm")
@@ -30,7 +36,7 @@ func ShellCmd() *cobra.Command {
 	return shellCmd
 }
 
-func shellWithArgs(shellFlags *utils.RunFlags, commond *utils.Commands) error {
+func shellWithArgs(shellFlags *variable.RunFlags, commond *variable.Commands) error {
 	// 获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {

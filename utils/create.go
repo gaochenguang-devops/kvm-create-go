@@ -7,12 +7,13 @@ import (
 	"strconv"
 	"strings"
 	"vm/logger"
+	"vm/variable"
 
 	"golang.org/x/crypto/ssh"
 )
 
 // 指定host创建
-func VmSingleCreate(pms map[string][]Vm, runFlags *RunFlags) error {
+func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.RunFlags) error {
 	info, err := TransferToIPList(runFlags.Hosts)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -42,14 +43,14 @@ func VmSingleCreate(pms map[string][]Vm, runFlags *RunFlags) error {
 }
 
 // 循环创建虚拟机或删除
-func VmAllCreate(pms map[string][]Vm, runFlags *RunFlags) {
+func VmAllCreate(pms map[string][]variable.Vm, runFlags *variable.RunFlags) {
 
 	for host, vms := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
 		defer ssh_client.Close()
 		//每台pm都创建/apps/vmimages/.cache目录
-		IsDirExistCreate(ssh_client, remote_vm_cache_dir)
+		IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
 		// for _, vm := range vms {
 
 		// 	//系统文件名
@@ -137,7 +138,7 @@ func VmAllCreate(pms map[string][]Vm, runFlags *RunFlags) {
 }
 
 // 虚机启动
-func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm Vm) error {
+func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
 	chown_qemu := "chown qemu.qemu -R " + path
 	define := "/usr/bin/virsh define " + depath
 	start := "/usr/bin/virsh start " + vm.Hostname
@@ -167,7 +168,7 @@ func GenerateIso(sshclient *ssh.Client, host net.IP, dst string, src string) err
 }
 
 // 创建网桥
-func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm Vm) {
+func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 	//生成宿主机网卡配置
 	for _, value := range vm.Ip {
 
@@ -191,11 +192,11 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm Vm) {
 					logger.Log.Error(err)
 				}
 			}
-			TemplateNetCreate(sshclient, "net", Pm_br_net_tem, value, br)
+			TemplateNetCreate(sshclient, "net", variable.Pm_br_net_tem, value, br)
 		}
 		err = IsFileOrDirExist(sshclient, bond)
 		if err != nil {
-			TemplateNetCreate(sshclient, "net", Pm_br_net_tem, value, bond)
+			TemplateNetCreate(sshclient, "net", variable.Pm_br_net_tem, value, bond)
 		}
 
 	}
@@ -218,10 +219,10 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 	}
 }
 
-func singleCreate(vm Vm, ssh_client *ssh.Client, host string) {
+func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 
 	//系统文件名
-	Os := OsMap[vm.Os]
+	Os := variable.OsMap[vm.Os]
 	//虚机数据目录
 	remote_vm_dir := "/apps/vmimages/" + vm.Hostname
 	remote_vm_deploy_init := remote_vm_dir + "/" + "init/"
@@ -240,8 +241,8 @@ func singleCreate(vm Vm, ssh_client *ssh.Client, host string) {
 		IsDirExistCreate(ssh_client, remote_vm_dir)
 		IsDirExistCreate(ssh_client, remote_vm_deploy_init)
 		//TemplateCreate(ssh_client, "info", X86_tem, vm, remote_vm_deploy)
-		TemplateCreateByFunc(ssh_client, "info", X86_tem, vm, remote_vm_deploy)
-		TemplateCreate(ssh_client, "info", Net_tem, vm, remote_vm_net)
+		TemplateCreateByFunc(ssh_client, "info", variable.X86_tem, vm, remote_vm_deploy)
+		TemplateCreate(ssh_client, "info", variable.Net_tem, vm, remote_vm_net)
 
 		// 创建初始化脚本
 		content, err := os.ReadFile("files/init.sh")
@@ -258,10 +259,10 @@ func singleCreate(vm Vm, ssh_client *ssh.Client, host string) {
 		GenerateIso(ssh_client, net.ParseIP(host), remote_vm_deploy_iso_init_sh, remote_vm_deploy_init)
 
 		//传输系统盘
-		err = IsFileOrDirExist(ssh_client, remote_vm_cache_dir+Os)
+		err = IsFileOrDirExist(ssh_client, variable.Remote_vm_cache_dir+Os)
 		if err != nil {
 			logger.Log.Info("虚拟机镜像传输中，较慢，请耐心等待···")
-			err = Copy(ssh_client, net.ParseIP(host), Os, remote_vm_cache_dir+Os)
+			err = Copy(ssh_client, net.ParseIP(host), Os, variable.Remote_vm_cache_dir+Os)
 			if err != nil {
 				log.Panic(err)
 			}
@@ -269,7 +270,7 @@ func singleCreate(vm Vm, ssh_client *ssh.Client, host string) {
 		remote_vm_sys_disk := remote_vm_dir + "/sys_disk"
 		err = IsFileOrDirExist(ssh_client, remote_vm_sys_disk)
 		if err != nil {
-			cmd := "/usr/bin/cp -a " + remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
+			cmd := "/usr/bin/cp -a " + variable.Remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
 			_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
 			SysdiskExtend(ssh_client, net.IP(host), vm.Os_disk, remote_vm_sys_disk)
 		} else {

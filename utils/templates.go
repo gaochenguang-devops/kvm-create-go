@@ -5,11 +5,12 @@ import (
 	"log"
 	"strings"
 	"text/template"
+	"vm/variable"
 
 	"golang.org/x/crypto/ssh"
 )
 
-func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm Vm, path string) string {
+func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm variable.Vm, path string) string {
 
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
@@ -27,7 +28,7 @@ func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm Vm, path
 	return result
 }
 
-func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip Ip, path string) string {
+func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip variable.Ip, path string) string {
 
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
@@ -50,7 +51,7 @@ var containsFunc = func(s, substr string) bool {
 	return strings.Contains(s, substr)
 }
 
-func TemplateCreateByFunc(ssh_client *ssh.Client, name string, tem string, vm Vm, path string) string {
+func TemplateCreateByFunc(ssh_client *ssh.Client, name string, tem string, vm variable.Vm, path string) string {
 
 	tmp := template.Must(template.New(name).Funcs(template.FuncMap{
 		"contains": containsFunc,

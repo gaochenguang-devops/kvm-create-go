@@ -7,13 +7,14 @@ import (
 	"fmt"
 	"vm/logger"
 	"vm/utils"
+	"vm/variable"
 
 	"github.com/spf13/cobra"
 )
 
 // runCmd represents the run command
 func DelCmd() *cobra.Command {
-	delFlags := utils.RunFlags{}
+	delFlags := variable.RunFlags{}
 	var delCmd = &cobra.Command{
 		Use:   "delete",
 		Short: "删除kvm虚拟机",
@@ -33,7 +34,7 @@ func DelCmd() *cobra.Command {
 	return delCmd
 }
 
-func delWithArgs(delFlags *utils.RunFlags) error {
+func delWithArgs(delFlags *variable.RunFlags) error {
 	//获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {

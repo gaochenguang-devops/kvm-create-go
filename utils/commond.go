@@ -4,9 +4,10 @@ import (
 	"net"
 	"strings"
 	"vm/logger"
+	"vm/variable"
 )
 
-func SingleExecuteCommand(pms map[string][]Vm, shellFlags *RunFlags, commond *Commands) string {
+func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.RunFlags, commond *variable.Commands) string {
 	info, err := TransferToIPList(shellFlags.Hosts)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -35,7 +36,7 @@ func SingleExecuteCommand(pms map[string][]Vm, shellFlags *RunFlags, commond *Co
 
 }
 
-func AllExecuteCommand(pms map[string][]Vm, shellFlags *RunFlags, commond *Commands) string {
+func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.RunFlags, commond *variable.Commands) string {
 	for host, _ := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)

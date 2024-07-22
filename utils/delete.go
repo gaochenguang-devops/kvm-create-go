@@ -4,12 +4,13 @@ import (
 	"net"
 	"strings"
 	"vm/logger"
+	"vm/variable"
 
 	"golang.org/x/crypto/ssh"
 )
 
 // 指定host删除
-func VmSingleDelete(pms map[string][]Vm, delFlags *RunFlags) {
+func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 	info, err := TransferToIPList(delFlags.Hosts)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -46,12 +47,12 @@ func VmSingleDelete(pms map[string][]Vm, delFlags *RunFlags) {
 }
 
 // 循环创建虚拟机或删除
-func VmAllDelete(pms map[string][]Vm, delFlags *RunFlags) {
+func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 	for host, vms := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)
 		defer ssh_client.Close()
-		IsDirExistCreate(ssh_client, remote_vm_cache_dir)
+		IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
 
 		for _, vm := range vms {
 			if vm.Hostname != "" {
@@ -68,7 +69,7 @@ func VmAllDelete(pms map[string][]Vm, delFlags *RunFlags) {
 
 	}
 }
-func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string, vm Vm) error {
+func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
 	cmd := "/usr/bin/virsh list --all  |grep -w " + vm.Hostname + " | wc -l"
 	info, _, _ := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 	err := IsFileOrDirExist(sshClient, path)

@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"vm/logger"
 	"vm/utils"
+	"vm/variable"
 
 	"github.com/spf13/cobra"
 )
@@ -15,7 +16,7 @@ var Ok bool
 
 // runCmd represents the run command
 func RunCmd() *cobra.Command {
-	runFlags := utils.RunFlags{}
+	runFlags := variable.RunFlags{}
 	var runCmd = &cobra.Command{
 		Use:   "create",
 		Short: "运行kvm虚拟机",
@@ -36,7 +37,7 @@ func RunCmd() *cobra.Command {
 
 }
 
-func runWithArgs(runFlags *utils.RunFlags) error {
+func runWithArgs(runFlags *variable.RunFlags) error {
 	//获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {

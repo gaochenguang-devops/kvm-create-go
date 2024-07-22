@@ -3,9 +3,10 @@ package utils
 import (
 	"net"
 	"vm/logger"
+	"vm/variable"
 )
 
-func InstallPackage(pms map[string][]Vm) {
+func InstallPackage(pms map[string][]variable.Vm) {
 	for host := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), "root", 22, "1")

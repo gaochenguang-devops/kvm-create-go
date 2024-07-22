@@ -3,26 +3,27 @@ package utils
 import (
 	"strconv"
 	"vm/logger"
+	"vm/variable"
 
 	"github.com/360EntSecGroup-Skylar/excelize"
 )
 
 // 通过excel获取pm以及vm信息
-func ObtainVmFromExcel(excel string) (map[string][]Vm, error) {
+func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 	xlsx, err := excelize.OpenFile(excel)
 	if err != nil {
 		logger.Log.Fatal(err)
-		myMap := make(map[string][]Vm)
+		myMap := make(map[string][]variable.Vm)
 		return myMap, err
 	}
 
 	rows := xlsx.GetRows("Sheet1")
-	pms := make(map[string][]Vm)
+	pms := make(map[string][]variable.Vm)
 	for i, row := range rows {
 		// 跳过前两行
 		if i >= 2 {
-			var pm Pm
-			var vm Vm
+			var pm variable.Pm
+			var vm variable.Vm
 			pm.Pm_manage_ip = row[0]
 			vm.Hostname = row[1]
 			vm.Os = row[2]
@@ -46,7 +47,7 @@ func ObtainVmFromExcel(excel string) (map[string][]Vm, error) {
 					logger.Log.Fatal(err)
 				}
 			}
-			vmIp := make([]Ip, 3)
+			vmIp := make([]variable.Ip, 3)
 			vmIpIndex := 0
 			//获取网络信息，ip、vlan、网关、mac、网卡、掩码
 			for i := 7; i <= 24; i += 6 { // 步长为6，因为每个Ip结构体有六个字段数据，假设连续存储在一个数组或者类似结构中
