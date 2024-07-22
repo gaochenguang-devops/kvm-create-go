@@ -10,7 +10,10 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.RunFlag
 	for host := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password)
-		defer ssh_client.Close()
+		defer func() {
+			logger.Log.Info("主机：", host, " 连接关闭")
+			ssh_client.Close()
+		}()
 		ssftp_client := Getsftpclient(ssh_client)
 		defer ssftp_client.Close()
 		logger.Log.Info("物理机: ", host, "···········开始安装虚拟化环境···········")

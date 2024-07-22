@@ -27,7 +27,10 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 			vms := pms[host]
 			//创建ssh连接
 			ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)
-			defer ssh_client.Close()
+			defer func() {
+				logger.Log.Info("主机：", host, " 连接关闭")
+				ssh_client.Close()
+			}()
 			for _, vm := range vms {
 				if vm.Hostname != "" {
 					//虚机数据目录
@@ -51,7 +54,10 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 	for host, vms := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)
-		defer ssh_client.Close()
+		defer func() {
+			logger.Log.Info("主机：", host, " 连接关闭")
+			ssh_client.Close()
+		}()
 		IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
 
 		for _, vm := range vms {
