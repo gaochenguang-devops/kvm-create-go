@@ -75,29 +75,29 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 	if err != nil {
 		logger.Log.Warn("-----------虚拟机目录：" + path + ":  不存在，无法清除---------")
 		return err
-	}
-	if RemoveNewLine(info) == "1" && err == nil {
-		dis_auto_start := "/usr/bin/virsh autostart --disable " + vm.Hostname
-		destroy := "/usr/bin/virsh destroy " + vm.Hostname
-		un_define := "/usr/bin/virsh undefine " + vm.Hostname
-		commands := []string{dis_auto_start, destroy, un_define}
-		for _, cmd := range commands {
-			_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
-			if err != nil {
-				logger.Log.Error(err)
-			}
-		}
-		rm_vm := "/usr/bin/rm -rf " + path
-		ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
-
-		logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP: ", vm.Ip[0].Mip, " 清理完成---------------")
-	} else if RemoveNewLine(info) != "1" && err == nil {
-		rm_vm := "/usr/bin/rm -rf " + path
-		ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
-		logger.Log.Warn("-----------虚拟机："+vm.Hostname+": 不存在，目录", path, " 存在，已清理----")
 	} else {
-		logger.Log.Warn("-----------虚拟机：" + vm.Hostname + ":  不存在，无法清除---------")
-	}
+		if RemoveNewLine(info) == "1" {
+			dis_auto_start := "/usr/bin/virsh autostart --disable " + vm.Hostname
+			destroy := "/usr/bin/virsh destroy " + vm.Hostname
+			un_define := "/usr/bin/virsh undefine " + vm.Hostname
+			commands := []string{dis_auto_start, destroy, un_define}
+			for _, cmd := range commands {
+				_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
+				if err != nil {
+					logger.Log.Error(err)
+				}
+			}
+			rm_vm := "/usr/bin/rm -rf " + path
+			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 
+			logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP: ", vm.Ip[0].Mip, " 清理完成---------------")
+		} else if RemoveNewLine(info) != "1" {
+			rm_vm := "/usr/bin/rm -rf " + path
+			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
+			logger.Log.Warn("-----------虚拟机："+vm.Hostname+": 不存在，目录", path, " 存在，已清理----")
+		} else {
+			logger.Log.Warn("-----------虚拟机：" + vm.Hostname + ":  不存在，无法清除---------")
+		}
+	}
 	return nil
 }
