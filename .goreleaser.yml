@@ -47,3 +47,4 @@ archives:
       - README.md
       - files/*
       - LICENSE
+      - parameter.xlsx
