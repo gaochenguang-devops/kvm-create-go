@@ -181,7 +181,10 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm Vm) {
 		if err != nil {
 			cmd_br := "/usr/sbin/brctl addbr br" + value.Vlan
 			cmd_br_up := "/usr/sbin/ip link set br" + value.Vlan + " up"
-			commands := []string{cmd_br, cmd_br_up}
+			cmd_bond := "/usr/sbin/vconfig add " + value.Net + "." + value.Vlan
+			cmd_bond_up := "/usr/sbin/ip link set " + value.Net + "." + value.Vlan + " up"
+			cmd_add_br_bond := "/usr/sbin/brctl addif br" + value.Vlan + " " + value.Net + "." + value.Vlan
+			commands := []string{cmd_br, cmd_br_up, cmd_bond, cmd_bond_up, cmd_add_br_bond}
 			for _, cmd := range commands {
 				_, _, err := ExecCmdBySSH(sshclient, host, cmd)
 				if err != nil {
