@@ -95,8 +95,6 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 			rm_vm := "/usr/bin/rm -rf " + path
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 			logger.Log.Warn("-----------虚拟机："+vm.Hostname+": 不存在，目录", path, " 存在，已清理----")
-		} else {
-			logger.Log.Warn("-----------虚拟机：" + vm.Hostname + ":  不存在，无法清除---------")
 		}
 	}
 	return nil
