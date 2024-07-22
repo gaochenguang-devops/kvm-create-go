@@ -38,6 +38,7 @@ func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stder
 		return stdoutBuf.String(), stderrBuf.String(), err
 	} else {
 		logger.Log.Debug(cmd, " 执行成功")
+
 	}
 	return stdoutBuf.String(), "", err
 }

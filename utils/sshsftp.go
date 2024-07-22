@@ -36,10 +36,10 @@ func GetSSHConect(host net.IP, user string, port int, password string) *ssh.Clie
 	addr := fmt.Sprintf("%s:%d", host, port)
 	sshClient, err := ssh.Dial("tcp", addr, con)
 	if err != nil {
-		logger.Log.Error("ssh连接建立失败，请检查端口或者密码")
+		logger.Log.Error("主机：", host, " ssh连接建立失败，请检查端口或者密码")
 		logger.Log.Panic(err)
 	} else {
-		logger.Log.Info("SSH 连接建立完成")
+		logger.Log.Info("主机：", host, " 连接建立完成")
 	}
 	return sshClient
 }

@@ -35,7 +35,7 @@ func Execute() {
 
 func init() {
 	cobra.OnInitialize(initConfig)
-	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd())
+	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd(), ShellCmd())
 	// rootCmd.Flags().BoolP("run", "r", false, "Help message for toggle")
 	rootCmd.PersistentFlags().StringVar(&rootOpt.cfgFile, "config", "", "config file (default is ./parameter.xlsx)")
 	rootCmd.PersistentFlags().BoolVarP(&rootOpt.debugModeOn, "debug", "d", false, "turn on debug mode")

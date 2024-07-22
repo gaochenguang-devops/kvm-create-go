@@ -29,6 +29,10 @@ type RunFlags struct {
 	Hosts    string
 }
 
+type Commands struct {
+	Command string
+}
+
 const remote_vm_cache_dir = "/apps/vmimages/.cache/"
 const X86_tem = `{{if contains .Os "arm"}}
 <domain type='kvm'>

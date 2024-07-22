@@ -26,10 +26,10 @@ func InstallCmd() *cobra.Command {
 					utils.InstallPackage(pms)
 				}
 			} else {
-				fmt.Print("please use kvmcreate install -a  OR  kvmcreate install --all")
+				fmt.Print("please use kvmcreate install -y ")
 			}
 		},
 	}
-	installCmd.Flags().BoolVarP(&Ok, "all", "a", false, "是否开始安装虚拟化环境。默认False")
+	installCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "是否开始安装虚拟化环境。默认False")
 	return installCmd
 }
