@@ -2,9 +2,9 @@ package utils
 
 import (
 	"bytes"
-	"log"
 	"strings"
 	"text/template"
+	"vm/logger"
 	"vm/variable"
 
 	"golang.org/x/crypto/ssh"
@@ -14,14 +14,14 @@ func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm variable
 
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
-		log.Panic(err)
+		logger.Log.Panic(err)
 	}
 
 	//获取替换后的yaml模板
 	var buffer bytes.Buffer
 	err = tmp.Execute(&buffer, vm)
 	if err != nil {
-		log.Panic(err)
+		logger.Log.Panic(err)
 	}
 	result := buffer.String()
 	IsFileExistCreate(ssh_client, path, result)
@@ -32,14 +32,14 @@ func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip varia
 
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
-		log.Panic(err)
+		logger.Log.Panic(err)
 	}
 
 	//获取替换后的yaml模板
 	var buffer bytes.Buffer
 	err = tmp.Execute(&buffer, ip)
 	if err != nil {
-		log.Panic(err)
+		logger.Log.Panic(err)
 	}
 	result := buffer.String()
 	IsFileExistCreate(ssh_client, path, result)
@@ -48,6 +48,7 @@ func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip varia
 
 // containsFunc 是一个自定义函数，用于检查一个字符串是否包含另一个字符串。
 var containsFunc = func(s, substr string) bool {
+	logger.Log.Info(s, substr)
 	return strings.Contains(s, substr)
 }
 
@@ -61,7 +62,7 @@ func TemplateCreateByFunc(ssh_client *ssh.Client, name string, tem string, vm va
 	var buffer bytes.Buffer
 	err := tmp.Execute(&buffer, vm)
 	if err != nil {
-		log.Panic(err)
+		logger.Log.Panic(err)
 	}
 	result := buffer.String()
 	IsFileExistCreate(ssh_client, path, result)

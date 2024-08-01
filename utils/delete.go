@@ -28,7 +28,6 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 			//创建ssh连接
 			ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)
 			defer func() {
-				logger.Log.Info("主机：", host, " 连接关闭")
 				ssh_client.Close()
 			}()
 			for _, vm := range vms {
@@ -55,7 +54,6 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)
 		defer func() {
-			logger.Log.Info("主机：", host, " 连接关闭")
 			ssh_client.Close()
 		}()
 		IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
@@ -84,16 +82,34 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 		return err
 	} else {
 		if RemoveNewLine(info) == "1" {
+			//获取当前系统架构
+			os_cmd := "sudo uname  -m"
+			os, _, _ := ExecCmdBySSH(sshClient, net.IP(host), os_cmd)
 			dis_auto_start := "sudo /usr/bin/virsh autostart --disable " + vm.Hostname
 			destroy := "sudo /usr/bin/virsh destroy " + vm.Hostname
-			un_define := "sudo /usr/bin/virsh undefine " + vm.Hostname
-			commands := []string{dis_auto_start, destroy, un_define}
-			for _, cmd := range commands {
-				_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
-				if err != nil {
-					logger.Log.Error(err)
+			x86_un_define := "sudo /usr/bin/virsh undefine " + vm.Hostname
+			arm_un_define := "sudo /usr/bin/virsh undefine " + vm.Hostname + " --nvram"
+			x86_commands := []string{dis_auto_start, destroy, x86_un_define}
+			arm_commands := []string{dis_auto_start, destroy, arm_un_define}
+			switch RemoveNewLine(os) {
+			case "x86_64":
+				for _, cmd := range x86_commands {
+					_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
+					if err != nil {
+						logger.Log.Error(err)
+					}
 				}
+			case "aarch64":
+				for _, cmd := range arm_commands {
+					_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
+					if err != nil {
+						logger.Log.Error(err)
+					}
+				}
+			default:
+				logger.Log.Error("Unsupported system architecture")
 			}
+
 			rm_vm := "sudo /usr/bin/rm -rf " + path
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 
