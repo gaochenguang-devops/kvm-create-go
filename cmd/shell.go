@@ -46,13 +46,12 @@ func shellWithArgs(shellFlags *variable.Flags, commond *variable.Commands) error
 	// 指定主机ip参数不为空
 	if len(shellFlags.Hosts) != 0 {
 		//正常指定执行
-		msg := utils.SingleExecuteCommand(pms, shellFlags, commond)
-		fmt.Print(msg)
+		utils.SingleExecuteCommand(pms, shellFlags, commond)
 
 	} else {
 		//否则全量执行
-		msg := utils.AllExecuteCommand(pms, shellFlags, commond)
-		fmt.Print(msg)
+		utils.AllExecuteCommand(pms, shellFlags, commond)
+
 	}
 	return nil
 }
