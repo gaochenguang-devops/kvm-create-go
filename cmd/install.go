@@ -14,14 +14,14 @@ import (
 
 // runCmd represents the run command
 func InstallCmd() *cobra.Command {
-	installFlags := variable.RunFlags{}
+	installFlags := variable.Flags{}
 	var installCmd = &cobra.Command{
 		Use:   "install",
 		Short: "安装kvm包",
 		Long:  `预先安装kvm虚拟化包.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误，命令示例： kvmcreate install -y -u root -p 1")
+				return fmt.Errorf("运行命令错误，命令示例： kvm-create-go install -y -u root -p 1")
 			}
 			pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 			if err != nil {

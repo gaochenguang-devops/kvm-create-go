@@ -14,14 +14,14 @@ import (
 
 // runCmd represents the run command
 func DelCmd() *cobra.Command {
-	delFlags := variable.RunFlags{}
+	delFlags := variable.Flags{}
 	var delCmd = &cobra.Command{
 		Use:   "delete",
 		Short: "删除kvm虚拟机",
 		Long:  `通过excel和脚本，实现批量kvm虚拟机删除.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误，命令示例：kvmcreate delete  -y ")
+				return fmt.Errorf("运行命令错误，命令示例：kvm-create-go delete  -y ")
 			}
 			return delWithArgs(&delFlags)
 		},
@@ -34,7 +34,7 @@ func DelCmd() *cobra.Command {
 	return delCmd
 }
 
-func delWithArgs(delFlags *variable.RunFlags) error {
+func delWithArgs(delFlags *variable.Flags) error {
 	//获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {

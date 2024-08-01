@@ -29,11 +29,12 @@ type Vm struct {
 	Data_disk int
 	Ip        []Ip
 }
-type RunFlags struct {
-	User     string
-	Password string
-	Port     int
-	Hosts    string
+type Flags struct {
+	User        string
+	Password    string
+	Port        int
+	Hosts       string
+	Concurrency int
 }
 
 type Commands struct {
@@ -117,7 +118,7 @@ const X86_tem = `{{if contains .Os "arm"}}
 	{{if .Data_disk}}
         <disk type='file' device='disk'>
             <source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
-            <target dev='sdb' bus='scsi'/>
+            <target dev='vdb'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
 	{{end}}
@@ -191,7 +192,7 @@ func init() {
 	// 创建一个空的map来存储文件路径
 	OsMap = make(map[string]string)
 	// 打开文件
-	file, err := os.Open("files/map.txt")
+	file, err := os.Open("init/map.txt")
 	if err != nil {
 		fmt.Println("无法打开文件:", err)
 		return

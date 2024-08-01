@@ -13,7 +13,7 @@ import (
 )
 
 func ShellCmd() *cobra.Command {
-	shellFlags := &variable.RunFlags{}
+	shellFlags := &variable.Flags{}
 	com := &variable.Commands{}
 	var shellCmd = &cobra.Command{
 		Use:   "shell",
@@ -36,7 +36,7 @@ func ShellCmd() *cobra.Command {
 	return shellCmd
 }
 
-func shellWithArgs(shellFlags *variable.RunFlags, commond *variable.Commands) error {
+func shellWithArgs(shellFlags *variable.Flags, commond *variable.Commands) error {
 	// 获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {

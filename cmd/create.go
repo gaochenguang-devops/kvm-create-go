@@ -16,14 +16,14 @@ var Ok bool
 
 // runCmd represents the run command
 func RunCmd() *cobra.Command {
-	runFlags := variable.RunFlags{}
+	runFlags := variable.Flags{}
 	var runCmd = &cobra.Command{
 		Use:   "create",
 		Short: "运行kvm虚拟机",
 		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误，命令示例：kvmcreate create -y ")
+				return fmt.Errorf("运行命令错误，命令示例：kvm-creatego create -y ")
 			}
 			return runWithArgs(&runFlags)
 		},
@@ -33,11 +33,12 @@ func RunCmd() *cobra.Command {
 	runCmd.Flags().StringVarP(&runFlags.Password, "password", "p", "1", "ssh密码")
 	runCmd.Flags().IntVarP(&runFlags.Port, "port", "P", 22, "ssh端口")
 	runCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
+	runCmd.Flags().IntVarP(&runFlags.Concurrency, "concurrency", "f", 1, "指定host并发数，默认为1")
 	return runCmd
 
 }
 
-func runWithArgs(runFlags *variable.RunFlags) error {
+func runWithArgs(runFlags *variable.Flags) error {
 	//获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {
@@ -47,8 +48,10 @@ func runWithArgs(runFlags *variable.RunFlags) error {
 	//指定主机ip参数不为空
 	if len(runFlags.Hosts) != 0 {
 		//正常则单台创建
+
 		utils.VmSingleCreate(pms, runFlags)
 	} else {
+
 		utils.VmAllCreate(pms, runFlags)
 	}
 	return err

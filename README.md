@@ -4,15 +4,18 @@
 .
 ├── bclinux-for-Euler-21.10-200G.x86_64.qcow2   //虚机镜像
 ├── files
-│   ├── bridge-utils-1.5-9.el7.x86_64.rpm       //网桥安装包
+│   ├── bridge-utils-1.7-1.oe1.aarch64.rpm       //网桥安装包
+│   ├── bridge-utils-1.7-1.oe1.x86_64.rpm       //网桥安装包
+│   └── vconfig-1.9-26.oe1.aarch64.rpm           //vlan工具
+│   └── vconfig-1.9-26.oe1.x86_64.rpm           //vlan工具
+├── init
 │   ├── init.sh                                 //虚机初始化脚本
 │   ├── map.txt                                 //镜像映射，可修改
-│   └── vconfig-1.9-16.el7.x86_64.rpm           //vlan工具
 ├── kvmcreate                                   //虚机创建脚本
 ├── parameter.xlsx                              //虚机信息
 └── README                                      //说明文档
 
-1 directory, 6 files
+1 directory, 10 files
 
 ```
 
@@ -35,27 +38,23 @@ bclinux_euler21_arm_qcow2=bclinux-for-Euler-21.10-200G.aarch64.qcow2
 
 ```
 [root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go --help
-
-	这是一个虚拟机创建脚本，可以一键完成kvm虚拟机创建
+通过excel和脚本，实现批量kvm虚拟机创建.
 
 Usage:
-  kvmcreate [command]
-
-Available Commands:
-  completion  Generate the autocompletion script for the specified shell
-  create      运行kvm虚拟机
-  delete      删除kvm虚拟机
-  help        Help about any command
-  install     安装kvm包
-  shell       执行shell命令
-  version     version
+  kvmcreate create [flags]
 
 Flags:
+  -f, --concurrency int   指定host并发数，默认为1 (default 1)
+  -h, --help              help for create
+  -l, --limit string      指定单台pm创建所属的vm
+  -p, --password string   ssh密码 (default "1")
+  -P, --port int          ssh端口 (default 22)
+  -u, --user string       ssh用户名 (default "root")
+  -y, --verify            确认是否开始创建。默认False
+
+Global Flags:
       --config string   config file (default is ./parameter.xlsx)
   -d, --debug           turn on debug mode
-  -h, --help            help for kvmcreate
-
-Use "kvmcreate [command] --help" for more information about a command.
 ```
 
 **脚本使用**
@@ -69,7 +68,26 @@ cd vm-create && chmod +x kvmcreate && mv kvmcreate /usr/bin/
 #### 1）安装虚拟化环境
 
 ```
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate install -y 
+kvm-create-go help install
+
+预先安装kvm虚拟化包.
+
+Usage:
+  kvm-create-go install [flags]
+
+Flags:
+  -h, --help              help for install
+  -p, --password string   ssh密码 (default "1")
+  -P, --port int          ssh端口 (default 22)
+  -u, --user string       ssh用户名 (default "root")
+  -y, --verify            是否开始安装虚拟化环境。默认False
+
+Global Flags:
+      --config string   config file (default is ./parameter.xlsx)
+  -d, --debug           turn on debug mode
+
+
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go install -y 
 time="2024-07-18 17:33:29" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"
 time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM安装完成···········" line="utils/install.go:28"
@@ -79,26 +97,27 @@ time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM
 #### 2）创建虚机
 
 ```
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate create --help
-通过excel和脚本，实现批量kvm虚拟机创建.  example: kvmcreate create -y
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go create --help
+通过excel和脚本，实现批量kvm虚拟机创建.
 
 Usage:
   kvmcreate create [flags]
 
 Flags:
-  -a, --all               是否开始创建。默认False
+  -f, --concurrency int   指定host并发数，默认为1 (default 1)
   -h, --help              help for create
+  -l, --limit string      指定单台pm创建所属的vm
   -p, --password string   ssh密码 (default "1")
   -P, --port int          ssh端口 (default 22)
   -u, --user string       ssh用户名 (default "root")
+  -y, --verify            确认是否开始创建。默认False
 
 Global Flags:
       --config string   config file (default is ./parameter.xlsx)
   -d, --debug           turn on debug mode
 
-可选密码、端口
 
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvmcreate create -y
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go create -y
 time="2024-07-18 17:33:44" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:44" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3开始创建---------------" line="utils/createanddelete.go:43"
 time="2024-07-18 17:33:45" level=info msg="----------虚拟机：EULER-TEST-3   创建完成---------" line="utils/createanddelete.go:128"
@@ -136,7 +155,7 @@ time="2024-07-18 17:33:54" level=info msg="-----------虚拟机：EULER-TEST-3: 
 #### 4) 执行shell命令
 
 ```shell
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go help shell
+[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go help shell
 kvm-create-go shell -c "ip a"
 
 Usage:

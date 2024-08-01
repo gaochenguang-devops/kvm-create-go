@@ -20,7 +20,7 @@ type rootOpts struct {
 var rootOpt rootOpts
 
 var rootCmd = &cobra.Command{
-	Use:   "kvmcreate",
+	Use:   "kvm-create-go",
 	Short: "虚拟机创建工具",
 	Long: `
 	这是一个虚拟机创建脚本，可以一键完成kvm虚拟机创建`,

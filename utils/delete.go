@@ -10,7 +10,7 @@ import (
 )
 
 // 指定host删除
-func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
+func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 	info, err := TransferToIPList(delFlags.Hosts)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -50,7 +50,7 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
 }
 
 // 循环创建虚拟机或删除
-func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.RunFlags) {
+func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 	for host, vms := range pms {
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password)

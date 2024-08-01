@@ -50,5 +50,6 @@ archives:
     files:
       - README.md
       - files/*
+      - init/*
       - LICENSE
       - parameter.xlsx
