@@ -11,7 +11,6 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 		//创建ssh连接
 		ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password)
 		defer func() {
-			logger.Log.Info("主机：", host, " 连接关闭")
 			ssh_client.Close()
 		}()
 		ssftp_client := Getsftpclient(ssh_client)

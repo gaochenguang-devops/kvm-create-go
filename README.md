@@ -117,10 +117,24 @@ Global Flags:
   -d, --debug           turn on debug mode
 
 
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go create -y
-time="2024-07-18 17:33:44" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
-time="2024-07-18 17:33:44" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3开始创建---------------" line="utils/createanddelete.go:43"
-time="2024-07-18 17:33:45" level=info msg="----------虚拟机：EULER-TEST-3   创建完成---------" line="utils/createanddelete.go:128"
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go create  -y  -p'xxxx'  -f3
+time="2024-08-01 13:55:38" level=info msg="主机：10.125.23.14 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:55:38" level=info msg="主机：10.125.23.15 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:55:38" level=info msg="主机：10.125.23.13 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:55:39" level=info msg="-----------宿主机IP: 10.125.23.15 虚拟机：EULER-TEST-3 开始创建---------------" line="utils/create.go:190"
+time="2024-08-01 13:55:39" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 开始创建---------------" line="utils/create.go:190"
+time="2024-08-01 13:55:39" level=info msg="-----------宿主机IP: 10.125.23.14 虚拟机：EULER-TEST-2 开始创建---------------" line="utils/create.go:190"
+time="2024-08-01 13:55:39" level=info msg=bclinux_euler21_arm_qcow2arm line="utils/templates.go:51"
+time="2024-08-01 13:55:39" level=info msg=bclinux_euler21_arm_qcow2arm line="utils/templates.go:51"
+time="2024-08-01 13:55:39" level=info msg=bclinux_euler21_arm_qcow2arm line="utils/templates.go:51"
+time="2024-08-01 13:55:42" level=info msg="-----------宿主机IP: 10.125.23.15 虚拟机：EULER-TEST-3 管理网IP：10.125.61.102 创建完成---------------" line="utils/create.go:106"
+time="2024-08-01 13:55:42" level=info msg="主机：10.125.23.15 连接关闭" line="utils/create.go:79"
+time="2024-08-01 13:55:43" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 管理网IP：10.125.61.100 创建完成---------------" line="utils/create.go:106"
+time="2024-08-01 13:55:43" level=info msg="主机：10.125.23.13 连接关闭" line="utils/create.go:79"
+time="2024-08-01 13:55:43" level=info msg="-----------宿主机IP: 10.125.23.14 虚拟机：EULER-TEST-2 管理网IP：10.125.61.101 创建完成---------------" line="utils/create.go:106"
+time="2024-08-01 13:55:43" level=info msg="主机：10.125.23.14 连接关闭" line="utils/create.go:79"
+time="2024-08-01 13:55:43" level=info msg="所有宿主机完成创建~~~" line="utils/create.go:72"
+[root@HLJHEB2-PSC-ZS3F1-MCORE-PM-OS01-VMHOST-15 kvm-create-go_1.4.1_linux_x86_64]#
 ```
 
 
@@ -145,10 +159,19 @@ Flags:
 Global Flags:
       --config string   config file (default is ./parameter.xlsx)
   -d, --debug           turn on debug mode
-[root@k8s-master-3 vm-create]# kvmcreate delete  -y
-time="2024-07-18 17:33:54" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
-time="2024-07-18 17:33:54" level=info msg="-----------物理机：192.168.10.202 虚拟机：EULER-TEST-3 开始删除---------------" line="utils/createanddelete.go:107"
-time="2024-07-18 17:33:54" level=info msg="-----------虚拟机：EULER-TEST-3:  清理完成---------" line="utils/createanddelete.go:148
+
+
+[root@xxxxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go delete   -y  -p'xxxx'
+time="2024-08-01 13:56:38" level=info msg="主机：10.125.23.13 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:56:38" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 管理网IP：10.125.61.100 开始删除---------------" line="utils/delete.go:68"
+time="2024-08-01 13:56:39" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 管理网IP: 10.125.61.100 清理完成---------------" line="utils/delete.go:116"
+time="2024-08-01 13:56:39" level=info msg="主机：10.125.23.14 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:56:39" level=info msg="-----------宿主机IP: 10.125.23.14 虚拟机：EULER-TEST-2 管理网IP：10.125.61.101 开始删除---------------" line="utils/delete.go:68"
+time="2024-08-01 13:56:41" level=info msg="-----------宿主机IP: 10.125.23.14 虚拟机：EULER-TEST-2 管理网IP: 10.125.61.101 清理完成---------------" line="utils/delete.go:116"
+time="2024-08-01 13:56:41" level=info msg="主机：10.125.23.15 连接建立完成" line="utils/sshsftp.go:42"
+time="2024-08-01 13:56:41" level=info msg="-----------宿主机IP: 10.125.23.15 虚拟机：EULER-TEST-3 管理网IP：10.125.61.102 开始删除---------------" line="utils/delete.go:68"
+time="2024-08-01 13:56:42" level=info msg="-----------宿主机IP: 10.125.23.15 虚拟机：EULER-TEST-3 管理网IP: 10.125.61.102 清理完成---------------" line="utils/delete.go:116"
+
 
 ```
 
