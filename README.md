@@ -17,6 +17,11 @@
 
 1 directory, 10 files
 
+注意：
+1 、init.sh中的echo root:'GcmTy2o2+vHaWzn1h1E=' | chpasswd可自行修改，此为虚拟机密码设置
+2、map.txt中为镜像到镜像文件的名称映射，第二列可自行修改为实际的qcow2,第一列不要动
+
+
 ```
 
 ### 2 镜像对照表
@@ -30,7 +35,7 @@ bclinux_hg_ldk_qcow2=bclinux7.6LDK_ForHygon-200G.qcow2
 windows_server_qcow2=Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
 bclinux8_qcow2=bclinux8-2-500G.qcow2
 bclinux_euler21_qcow2=bclinux-for-Euler-21.10-200G.x86_64.qcow2
-bclinux_euler21_arm_qcow2=bclinux-for-Euler-21.10-200G.aarch64.qcow2
+bclinux_euler21_arm_qcow2=bclinux-euler-21.10-arm64-kvm-20240119.qcow2
 
 ```
 
@@ -60,7 +65,7 @@ Global Flags:
 **脚本使用**
 
 ```
-cd vm-create && chmod +x kvmcreate && mv kvmcreate /usr/bin/
+cd kvm-create-go_1.2.0_linux_x86_64 && chmod +x kvm-create-go && mv kvm-create-go /usr/bin/
 ```
 
 

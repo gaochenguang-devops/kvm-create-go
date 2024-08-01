@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 	"vm/logger"
 
 	"golang.org/x/crypto/ssh"
@@ -263,4 +264,10 @@ func CleanField(str string) string {
 	str = strings.ReplaceAll(str, " ", "")
 
 	return str
+}
+
+func GetTimestamp() string {
+	now := time.Now()
+	formatted := now.Format("2006-01-02-15:04:05")
+	return formatted
 }
