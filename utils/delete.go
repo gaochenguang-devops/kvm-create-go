@@ -110,7 +110,8 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 				logger.Log.Error("Unsupported system architecture")
 			}
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
-			rm_vm := "sudo /usr/bin/mv " + path + " " + path + "-del-backup-" + GetTimestamp()
+			IsDirExistCreate(sshClient, variable.Remote_vm_backup_dir)
+			rm_vm := "sudo /usr/bin/mv " + path + " " + variable.Remote_vm_backup_dir + vm.Hostname + GetTimestamp()
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 
 			logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP: ", vm.Ip[0].Mip, " 清理完成---------------")

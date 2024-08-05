@@ -165,6 +165,8 @@ BRIDGE=br{{.Vlan}}
 `
 const Remote_vm_cache_dir = "/apps/vmimages/.cache/"
 
+const Remote_vm_backup_dir = "/apps/vmimages/backup/"
+
 // 声明一个全局的map变量
 var OsMap map[string]string
 var Init_sh string
