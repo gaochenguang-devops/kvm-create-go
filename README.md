@@ -20,7 +20,7 @@
 注意：
 1 、init.sh中的echo root:'GcmTy2o2+vHaWzn1h1E=' | chpasswd可自行修改，此为虚拟机密码设置
 2、map.txt中为镜像到镜像文件的名称映射，第二列可自行修改为实际的qcow2,第一列不要动
-
+3、虚拟机镜像要放到脚本目录中
 
 ```
 
@@ -92,7 +92,7 @@ Global Flags:
   -d, --debug           turn on debug mode
 
 
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go install -y 
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go install -y 
 time="2024-07-18 17:33:29" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"
 time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM安装完成···········" line="utils/install.go:28"
@@ -102,7 +102,7 @@ time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM
 #### 2）创建虚机
 
 ```
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go create --help
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go create --help
 通过excel和脚本，实现批量kvm虚拟机创建.
 
 Usage:
@@ -144,7 +144,7 @@ time="2024-08-01 13:55:43" level=info msg="所有宿主机完成创建~~~" line=
 #### **3）删除虚机（危险操作）**
 
 ```
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go help delete          
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go help delete          
 通过excel和脚本，实现批量kvm虚拟机删除.
 
 Usage:
@@ -163,7 +163,7 @@ Global Flags:
   -d, --debug           turn on debug mode
 
 
-[root@xxxxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go delete   -y  -p'xxxx'
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go delete   -y  -p'xxxx'
 time="2024-08-01 13:56:38" level=info msg="主机：10.125.23.13 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-08-01 13:56:38" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 管理网IP：10.125.61.100 开始删除---------------" line="utils/delete.go:68"
 time="2024-08-01 13:56:39" level=info msg="-----------宿主机IP: 10.125.23.13 虚拟机：EULER-TEST-1 管理网IP: 10.125.61.100 清理完成---------------" line="utils/delete.go:116"
@@ -180,7 +180,7 @@ time="2024-08-01 13:56:42" level=info msg="-----------宿主机IP: 10.125.23.15 
 #### 4) 执行shell命令
 
 ```shell
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# kvm-create-go help shell
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go help shell
 kvm-create-go shell -c "ip a"
 
 Usage:
@@ -198,7 +198,7 @@ Global Flags:
       --config string   config file (default is ./parameter.xlsx)
   -d, --debug           turn on debug mode
 
-[root@k8s-master-3 kvm-create-go_1.2.0_linux_x86_64]# ./kvm-create-go shell -c 'ip a'
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go shell -c 'ip a'
 time="2024-07-22 12:32:46" level=info msg="主机：192.168.10.202 连接建立完成" line="utils/sshsftp.go:42"
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
     link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00

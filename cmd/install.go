@@ -6,7 +6,7 @@ package cmd
 import (
 	"fmt"
 	"vm/logger"
-	"vm/utils"
+	utils "vm/pkg"
 	"vm/variable"
 
 	"github.com/spf13/cobra"

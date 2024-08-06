@@ -22,8 +22,9 @@ builds:
       - goos: windows
         goarch: arm64
     ldflags:
-     - -X vm/version.version={{.Version}}
+     - -s -w -X vm/version.version={{.Version}}
      - -X vm/version.buildDate={{.Date}}
+     - -X vm/version.commit={{.Commit}}
     
 
 checksum:

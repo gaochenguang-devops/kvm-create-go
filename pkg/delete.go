@@ -111,13 +111,13 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 			}
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
 			IsDirExistCreate(sshClient, variable.Remote_vm_backup_dir)
-			rm_vm := "sudo /usr/bin/mv " + path + " " + variable.Remote_vm_backup_dir + vm.Hostname + GetTimestamp()
+			rm_vm := "sudo /usr/bin/mv " + path + " " + variable.Remote_vm_backup_dir + vm.Hostname + "-" + GetTimestamp()
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 
 			logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP: ", vm.Ip[0].Mip, " 清理完成---------------")
 		} else if RemoveNewLine(info) != "1" {
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
-			rm_vm := "sudo /usr/bin/mv " + path + " " + path + "-del-backup-" + GetTimestamp()
+			rm_vm := "sudo /usr/bin/mv " + path + " " + variable.Remote_vm_backup_dir + vm.Hostname + "-" + GetTimestamp()
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
 			logger.Log.Warn("-----------虚拟机："+vm.Hostname+": 不存在，目录", path, " 存在，已清理----")
 		}
