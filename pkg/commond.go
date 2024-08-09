@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"strings"
+	"sync"
 	"vm/logger"
 	"vm/variable"
 )
@@ -20,26 +21,48 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 		logger.Log.Debug(normal, "校验通过")
 	}
 	hosts := strings.Split(info, ",")
+	var limitMaxNum = shellFlags.Concurrency
+	var chData = make(chan int, limitMaxNum)
+	var jobGroup sync.WaitGroup
 	for _, host := range hosts {
+
 		if _, ok := pms[host]; ok {
+			chData <- 1
+			jobGroup.Add(1)
 			//创建ssh连接
-			ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
-			defer ssh_client.Close()
-			info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
-			fmt.Println(info)
+			go func(host string) {
+				ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
+				defer ssh_client.Close()
+				info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
+				fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
+				<-chData
+				defer jobGroup.Done()
+			}(host)
 		} else {
 			logger.Log.Warn("物理机： ", host, " 不在parameter.xlsx清单中")
 		}
 	}
+	jobGroup.Wait()
 
 }
 
 func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, commond *variable.Commands) {
-	for host, _ := range pms {
-		//创建ssh连接
-		ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
-		defer ssh_client.Close()
-		info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
-		fmt.Println(info)
+	var limitMaxNum = shellFlags.Concurrency
+	var chData = make(chan int, limitMaxNum)
+	var jobGroup sync.WaitGroup
+	for host := range pms {
+		chData <- 1
+		jobGroup.Add(1)
+		//匿名函数执行命令
+		go func(host string) {
+			ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
+			defer ssh_client.Close()
+			info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
+			fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
+			<-chData
+			defer jobGroup.Done()
+		}(host)
+
 	}
+	jobGroup.Wait()
 }

@@ -134,7 +134,7 @@ func CopyLocalFileToRemote(sshclient *ssh.Client, host net.IP, localPath, remote
 
 // 自动判断文件或者目录传输
 func Copy(sshclient *ssh.Client, host net.IP, localPath, remotePath string) error {
-	logger.Log.Debugf("remote copy files src %s to dst [%s]:%s", localPath, host, remotePath)
+	logger.Log.Debugf("remote copy files src %s to dst [%s]:%s", localPath, host.String(), remotePath)
 	f, err := os.Stat(localPath)
 	if err != nil {
 		return fmt.Errorf("failed to get file stat of path(%s): %s", localPath, err)

@@ -36,5 +36,6 @@ func InstallCmd() *cobra.Command {
 	installCmd.Flags().StringVarP(&installFlags.Password, "password", "p", "1", "ssh密码")
 	installCmd.Flags().IntVarP(&installFlags.Port, "port", "P", 22, "ssh端口")
 	installCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "是否开始安装虚拟化环境。默认False")
+	installCmd.Flags().IntVarP(&installFlags.Concurrency, "concurrency", "f", 1, "指定host并发数，默认为1")
 	return installCmd
 }
