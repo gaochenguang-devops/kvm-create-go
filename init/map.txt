@@ -4,5 +4,5 @@ bclinux_hg_qcow2=bclinux7.6_ForHygon-200G.qcow2
 bclinux_hg_ldk_qcow2=bclinux7.6LDK_ForHygon-200G.qcow2
 windows_server_qcow2=Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
 bclinux8_qcow2=bclinux8-2-500G.qcow2
-bclinux_euler21_qcow2=bclinux-for-Euler-21.10-200G.x86_64.qcow2
+bclinux_euler21_qcow2=bclinux-for-euler_x86_500g-20240119.qcow2
 bclinux_euler21_arm_qcow2=bclinux-euler-21.10-arm64-kvm-20240119.qcow2
