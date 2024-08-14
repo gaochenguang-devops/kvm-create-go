@@ -13,12 +13,15 @@ type Pm struct {
 }
 
 type Ip struct {
-	Mip     string
-	Vlan    string
-	Gateway string
-	Netmask string
-	Mac     string
-	Net     string
+	Mip       string
+	Vlan      string
+	Gateway   string
+	Netmask   string
+	V6        string
+	V6Netmask string
+	V6Gateway string
+	Mac       string
+	Net       string
 }
 type Vm struct {
 	Hostname  string
@@ -149,7 +152,10 @@ const X86_tem = `{{if contains .Os "arm"}}
 const Net_tem = `HOSTNAME={{.Hostname}}{{range $index,$item:= .Ip}}
 ETH{{$index}}_IP={{index .Mip}}
 ETH{{$index}}_NETMASK={{index .Netmask}}
-ETH{{$index}}_GATEWAY={{index .Gateway}}{{end}}
+ETH{{$index}}_GATEWAY={{index .Gateway}}{{if .V6}}
+ETH{{$index}}_IPV6={{index .V6}}
+ETH{{$index}}_IPV6NETMASK={{index .V6Netmask}}
+ETH{{$index}}_IPV6GATEWAY={{index .V6Gateway}}{{end}}{{end}}
 `
 
 const Pm_br_net_tem = `TYPE=Bridge
@@ -171,25 +177,7 @@ const Remote_vm_backup_dir = "/apps/vmimages/backup/"
 var OsMap map[string]string
 var Init_sh string
 
-// bclinux_qcow2	bclinux7.6-200G.qcow2
-// bclinux_ldk_qcow2	bclinux7-6-LDK-500G.qcow2
-// bclinux_hg_qcow2	bclinux7.6_ForHygon-200G.qcow2
-// bclinux_hg_ldk_qcow2	bclinux7.6LDK_ForHygon-200G.qcow2
-// windows_server_qcow2	Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
-// bclinux8_qcow2	bclinux8-2-500G.qcow2
-// bclinux_euler21_qcow2	bclinux-for-Euler-21.10-200G.x86_64.qcow2
-// bclinux_euler21_arm_qcow2	bclinux-for-Euler-21.10-200G.aarch64.qcow2
-
 func init() {
-	// 初始化map，在这里也可以预先填充map的初始值
-	// OsMap["bclinux_euler21_qcow2"] = "bclinux-for-Euler-21.10-200G.x86_64.qcow2"
-	// OsMap["bclinux_euler21_arm_qcow2"] = "bclinux-for-Euler-21.10-200G.aarch64.qcow2"
-	// OsMap["bclinux_qcow2"] = "bclinux7.6-200G.qcow2"
-	// OsMap["bclinux_hg_qcow2"] = "bclinux7.6_ForHygon-200G.qcow2"
-	// OsMap["bclinux_hg_ldk_qcow2"] = "bclinux7.6LDK_ForHygon-200G.qcow2"
-	// OsMap["windows_server_qcow2"] = "Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2"
-	// OsMap["bclinux8_qcow2"] = "bclinux8-2-500G.qcow2"
-	// OsMap["bclinux_ldk_qcow2"] = "bclinux7-6-LDK-500G.qcow2"
 
 	// 创建一个空的map来存储文件路径
 	OsMap = make(map[string]string)

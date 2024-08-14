@@ -13,7 +13,7 @@ set_password(){
 }
 
 get_value(){
-    grep $1 $CONTEXT_FILE | awk -F"=" '{print $2}'
+    grep -w $1 $CONTEXT_FILE | awk -F"=" '{print $2}'
 }
 
 set_rhel_hostname(){
@@ -32,13 +32,27 @@ rhel_write_ifcfg(){
     ip=$3
     netmask=$4
     gateway=$5
-    echo "DEVICE="$device_name > $ifcfg_file
-    echo "BOOTPROTO=static" >> $ifcfg_file
-    echo "IPADDR="$ip >> $ifcfg_file
-    echo "NETMASK="$netmask >> $ifcfg_file
-
-    if [ ! -z "$gateway" ]; then
-        echo "GATEWAY="$gateway >> $ifcfg_file
+    ipv6=$6
+    ipv6netmask=$7
+    ipv6gateway=$8
+    if [ ! -z "${ip}"  ];then
+        echo "DEVICE="$device_name > $ifcfg_file
+        echo "BOOTPROTO=static" >> $ifcfg_file
+        echo "IPADDR="$ip >> $ifcfg_file
+        echo "NETMASK="$netmask >> $ifcfg_file
+        if [ ${gateway} != "nogw" ]; then
+            echo "GATEWAY="$gateway >> $ifcfg_file
+        fi
+    fi
+    if [ ! -z "$ipv6"  ];then
+        echo IPV6INIT=yes  >> $ifcfg_file
+        echo IPV6_AUTOCONF=no  >> $ifcfg_file
+        echo IPV6_DEFROUTE=yes  >> $ifcfg_file
+        echo IPV6_FAILURE_FATAL=no  >> $ifcfg_file
+        echo "IPV6ADDR="${ipv6}/${ipv6netmask} >> $ifcfg_file
+        if [ ${gateway} != "nogw"  ];then
+            ECHO "IPV6_DEFAULTGW="${ipv6gateway} >> $ifcfg_file
+        fi
     fi
 
     echo "ONBOOT=yes" >> $ifcfg_file
@@ -57,19 +71,25 @@ rhel_set_network(){
         var_eth_ip=`get_value ETH${i}_IP`
         var_eth_netmask=`get_value ETH${i}_NETMASK`
         var_eth_gateway=`get_value ETH${i}_GATEWAY`
+        var_eth_ipv6=`get_value ETH${i}_IPV6`
+        var_eth_ipv6netmask=`get_value ETH${i}_IPV6NETMASK`
+        var_eth_ipv6gateway=`get_value ETH${i}_IPV6GATEWAY`
 
         if [ $i = 0 ]; then
           default_gw=$var_eth_gateway
         else
-          default_gw=""
+          default_gw="nogw"
         fi
 
         if [ ! -z "$var_eth_netmask" ]; then
             log "eth"$i"_ip="$var_eth_ip
             log "eth"$i"_netmask="$var_eth_netmask
             log "eth"$i"_gateway="$var_eth_gateway
+            log "eth"$i"_ipv6="$var_eth_ipv6
+            log "eth"$i"_ipv6netmask="$var_eth_ipv6netmask
+            log "eth"$i"_ipv6gateway="$var_eth_ipv6gateway
 
-            rhel_write_ifcfg  $ifcfg_path$i "eth"$i $var_eth_ip $var_eth_netmask $default_gw
+            rhel_write_ifcfg  $ifcfg_path$i "eth"$i $var_eth_ip $var_eth_netmask $default_gw $var_eth_ipv6 $var_eth_ipv6netmask $var_eth_ipv6gateway
         else
             break;
         fi

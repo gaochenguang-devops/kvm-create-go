@@ -46,7 +46,7 @@ func Init(options LogOptions) error {
 		},
 	}
 	w1 := os.Stdout
-	w2, _ := os.OpenFile("kvm.log", os.O_WRONLY|os.O_CREATE, 0644)
+	w2, _ := os.OpenFile(".deploy.log", os.O_WRONLY|os.O_CREATE, 0644)
 	Log.SetOutput(io.MultiWriter(w1, w2))
 	Log.SetReportCaller(true)
 	// Log.Hooks.Add(NewContextHook())

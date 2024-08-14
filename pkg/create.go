@@ -1,6 +1,7 @@
 package utils
 
 import (
+	"fmt"
 	"log"
 	"net"
 	"os"
@@ -132,6 +133,7 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 
 		err := IsFileOrDirExist(sshclient, br)
 		if err != nil {
+			fmt.Println(value)
 			cmd_br := "sudo /usr/sbin/brctl addbr br" + value.Vlan
 			cmd_br_up := "sudo /usr/sbin/ip link set br" + value.Vlan + " up"
 			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + "." + value.Vlan

@@ -11,7 +11,7 @@
 ├── init
 │   ├── init.sh                                 //虚机初始化脚本
 │   ├── map.txt                                 //镜像映射，可修改
-├── kvmcreate                                   //虚机创建脚本
+├── kvm-create-go                                   //虚机创建脚本
 ├── parameter.xlsx                              //虚机信息
 └── README                                      //说明文档
 
@@ -34,7 +34,7 @@ bclinux_hg_qcow2=bclinux7.6_ForHygon-200G.qcow2
 bclinux_hg_ldk_qcow2=bclinux7.6LDK_ForHygon-200G.qcow2
 windows_server_qcow2=Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
 bclinux8_qcow2=bclinux8-2-500G.qcow2
-bclinux_euler21_qcow2=bclinux-for-Euler-21.10-200G.x86_64.qcow2
+bclinux_euler21_qcow2=bclinux-for-euler_x86_500g-20240119.qcow2
 bclinux_euler21_arm_qcow2=bclinux-euler-21.10-arm64-kvm-20240119.qcow2
 
 ```
@@ -68,9 +68,11 @@ Global Flags:
 cd kvm-create-go_1.2.0_linux_x86_64 && chmod +x kvm-create-go && mv kvm-create-go /usr/bin/
 ```
 
+#### 1）按照parameter.xlsx  说明填写需要创建的虚拟机信息
 
+ 将镜像放入脚本目录
 
-#### 1）安装虚拟化环境
+#### 2）安装虚拟化环境
 
 ```
 kvm-create-go help install
@@ -92,14 +94,14 @@ Global Flags:
   -d, --debug           turn on debug mode
 
 
-[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go install -y 
+[root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go install -y -p "xxxxx" -f5
 time="2024-07-18 17:33:29" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
 time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"
 time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM安装完成···········" line="utils/install.go:28"
 
 ```
 
-#### 2）创建虚机
+#### 3）创建虚机
 
 ```
 [root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go create --help
@@ -121,6 +123,8 @@ Global Flags:
       --config string   config file (default is ./parameter.xlsx)
   -d, --debug           turn on debug mode
 
+-p 指定密码，-f 指定并发，-y确认创建
+
 
 [root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go create  -y  -p'xxxx'  -f3
 time="2024-08-01 13:55:38" level=info msg="主机：10.125.23.14 连接建立完成" line="utils/sshsftp.go:42"
@@ -141,7 +145,7 @@ time="2024-08-01 13:55:43" level=info msg="所有宿主机完成创建~~~" line=
 
 
 
-#### **3）删除虚机（危险操作）**
+#### **4）删除虚机（危险操作）**
 
 ```
 [root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go help delete          
@@ -156,7 +160,7 @@ Flags:
   -p, --password string   ssh密码 (default "1")
   -P, --port int          ssh端口 (default 22)
   -u, --user string       ssh用户名 (default "root")
-  -y, --verify            确认是否开始创建。默认False
+  -y, --verify            确认是否开始删除。默认False
 
 Global Flags:
       --config string   config file (default is ./parameter.xlsx)
@@ -177,7 +181,7 @@ time="2024-08-01 13:56:42" level=info msg="-----------宿主机IP: 10.125.23.15 
 
 ```
 
-#### 4) 执行shell命令
+#### 5) 执行shell命令
 
 ```shell
 [root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go help shell
