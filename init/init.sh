@@ -51,7 +51,7 @@ rhel_write_ifcfg(){
         echo IPV6_FAILURE_FATAL=no  >> $ifcfg_file
         echo "IPV6ADDR="${ipv6}/${ipv6netmask} >> $ifcfg_file
         if [ ${gateway} != "nogw"  ];then
-            ECHO "IPV6_DEFAULTGW="${ipv6gateway} >> $ifcfg_file
+            echo "IPV6_DEFAULTGW="${ipv6gateway} >> $ifcfg_file
         fi
     fi
 
