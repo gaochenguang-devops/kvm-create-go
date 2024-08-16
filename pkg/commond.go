@@ -16,9 +16,9 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 	}
 	normal, abor := ValidateIPStr(info)
 	if len(abor) != 0 {
-		logger.Log.Panic("IP: ", abor, "输入异常")
+		logger.Log.Panicf("IP: %s 输入异常", abor)
 	} else {
-		logger.Log.Debug(normal, "校验通过")
+		logger.Log.Debugf("%s: 校验通过", normal)
 	}
 	hosts := strings.Split(info, ",")
 	var limitMaxNum = shellFlags.Concurrency
@@ -39,7 +39,7 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 				defer jobGroup.Done()
 			}(host)
 		} else {
-			logger.Log.Warn("物理机： ", host, " 不在parameter.xlsx清单中")
+			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中 ", host)
 		}
 	}
 	jobGroup.Wait()
@@ -58,7 +58,7 @@ func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags,
 			ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
 			defer ssh_client.Close()
 			info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
-			fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
+			fmt.Printf(" 主机: [%s],执行命令: [ %s ] ,命令输出: \n %s\n", host, commond.Command, info)
 			<-chData
 			defer jobGroup.Done()
 		}(host)

@@ -15,6 +15,7 @@ func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm variable
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
 		logger.Log.Panic(err)
+
 	}
 
 	//获取替换后的yaml模板

@@ -17,37 +17,16 @@ import (
 	"golang.org/x/crypto/ssh"
 )
 
-func RemoveNewLine(input string) string {
-	return strings.ReplaceAll(input, "\n", "")
-}
-
-// ExecCmdBySSH 通过 sshClient 执行 cmd 命令
-func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stderr string, err error) {
-	session, err := sshClient.NewSession()
-	var stdoutBuf, stderrBuf bytes.Buffer
-	session.Stdout = &stdoutBuf
-	session.Stderr = &stderrBuf
-	if err != nil {
-		logger.Log.Info("New ssh session failed:", err.Error())
-		return "", "New ssh session failed", err
-	}
-	defer session.Close()
-
-	err = session.Run(cmd)
-	if err != nil {
-		logger.Log.Printf("Execute cmd[%v] failed: %v\n", cmd, err)
-		return stdoutBuf.String(), stderrBuf.String(), err
-	} else {
-		logger.Log.Debug(cmd, " 执行成功")
-
-	}
-	return stdoutBuf.String(), "", err
-}
-
 const (
 	Md5sumCmd = "sudo md5sum %s | cut -d\" \" -f1"
 )
 
+// 删除换行
+func RemoveNewLine(input string) string {
+	return strings.ReplaceAll(input, "\n", "")
+}
+
+// 获取md5
 func MD5(body []byte) string {
 	bytes := md5.Sum(body) // #nosec
 	return hex.EncodeToString(bytes[:])
@@ -84,9 +63,32 @@ func remoteMd5Sum(sshClient *ssh.Client, host net.IP, remoteFilePath string) str
 	cmd := fmt.Sprintf(Md5sumCmd, remoteFilePath)
 	remoteMD5, _, err := ExecCmdBySSH(sshClient, host, cmd)
 	if err != nil {
-		logger.Log.Errorf("failed to count md5 of remote file(%s) on host[%s]: %v", remoteFilePath, host, err)
+		logger.Log.Errorf("无法获取远端文件md5 (%s) on host[%s]: %v", remoteFilePath, host, err)
 	}
 	return strings.ReplaceAll(remoteMD5, "\n", "")
+}
+
+// ExecCmdBySSH 通过 sshClient 执行 cmd 命令
+func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stderr string, err error) {
+	session, err := sshClient.NewSession()
+	var stdoutBuf, stderrBuf bytes.Buffer
+	session.Stdout = &stdoutBuf
+	session.Stderr = &stderrBuf
+	if err != nil {
+		logger.Log.Info("ssh会话创建失败:", err.Error())
+		return "", "ssh会话创建失败", err
+	}
+	defer session.Close()
+
+	err = session.Run(cmd)
+	if err != nil {
+		logger.Log.Printf("Execute cmd[%v] failed: %v\n", cmd, err)
+		return "", "命令执行失败", err
+	} else {
+		logger.Log.Debugf("%s 执行成功", cmd)
+
+	}
+	return stdoutBuf.String(), "", err
 }
 
 // 统计目录下所有文件数量
@@ -100,7 +102,7 @@ func CountDirFiles(dirName string) int {
 		return nil
 	})
 	if err != nil {
-		logger.Log.Warnf("failed to count dir files: %v", err)
+		logger.Log.Warnf("无法获取目录文件夹下文件数量: %v", err)
 		return 0
 	}
 	return count
@@ -112,9 +114,9 @@ func IsFileOrDirExist(sshClient *ssh.Client, remoteFilePath string) error {
 	defer sftpClient.Close()
 	_, err := sftpClient.Stat(remoteFilePath)
 	if err != nil {
-		logger.Log.Debug(remoteFilePath, " 不存在")
+		logger.Log.Debugf("%s 不存在", remoteFilePath)
 	} else {
-		logger.Log.Debug(remoteFilePath + " 已存在")
+		logger.Log.Debugf("%s 存在", remoteFilePath)
 	}
 	return err
 }
@@ -128,10 +130,10 @@ func IsDirExistCreate(sshClient *ssh.Client, remoteFilePath string) error {
 		if err := sftpClient.MkdirAll(remoteFilePath); err != nil {
 			logger.Log.Fatal(remoteFilePath, err)
 		} else {
-			logger.Log.Debug(remoteFilePath + " 创建完成")
+			logger.Log.Debugf("目录：%s 创建完成", remoteFilePath)
 		}
 	} else {
-		logger.Log.Debug(remoteFilePath + " 已存在")
+		logger.Log.Debugf("目录：%s 已存在", remoteFilePath)
 	}
 	return err
 }
@@ -146,7 +148,7 @@ func IsFileExistCreate(sshClient *ssh.Client, remoteFilePath string, text string
 		if err != nil {
 			logger.Log.Fatal(err)
 		} else {
-			logger.Log.Debug(remoteFilePath + " 文件创建完成")
+			logger.Log.Debugf("%s 创建完成", remoteFilePath)
 		}
 		if _, err := f.Write([]byte(text)); err != nil {
 
@@ -154,7 +156,7 @@ func IsFileExistCreate(sshClient *ssh.Client, remoteFilePath string, text string
 		}
 		f.Close()
 	} else {
-		logger.Log.Info(remoteFilePath + "已存在")
+		logger.Log.Debugf("%s 已存在", remoteFilePath)
 	}
 	return err
 }
@@ -187,7 +189,6 @@ func IPStrsToIPs(ipStrs []string) []net.IP {
 	if ipStrs == nil {
 		return nil
 	}
-
 	var result []net.IP
 	for _, ipStr := range ipStrs {
 		if ipStr == "" {
@@ -198,7 +199,7 @@ func IPStrsToIPs(ipStrs []string) []net.IP {
 	return result
 }
 
-// TransferToIPList transfer network segment string to ip list string
+// 192.168.1.1-2转换成192.168.1.1，192.168.1.2
 func TransferToIPList(ipStr string) (string, error) {
 	var result []string
 	var ips = strings.Split(ipStr, "-")
@@ -266,6 +267,7 @@ func CleanField(str string) string {
 	return str
 }
 
+// 获取时间戳
 func GetTimestamp() string {
 	now := time.Now()
 	formatted := now.Format("2006-01-02-15:04:05")

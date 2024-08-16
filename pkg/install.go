@@ -11,21 +11,18 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 	var limitMaxNum = installflags.Concurrency
 	var chData = make(chan int, limitMaxNum)
 	var jobGroup sync.WaitGroup
-	logger.Log.Info(111)
 	for host := range pms {
 		chData <- 1
 		jobGroup.Add(1)
-		logger.Log.Info(222)
 		go func(host string) {
 			//创建ssh连接
-			logger.Log.Info(333)
 			ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password)
 			defer func() {
 				ssh_client.Close()
 			}()
 			ssftp_client := Getsftpclient(ssh_client)
 			defer ssftp_client.Close()
-			logger.Log.Info("物理机: ", host, "···········开始安装虚拟化环境···········")
+			logger.Log.Infof("物理机: %s 开始安装虚拟化环境", host)
 			Copy(ssh_client, net.IP(host), "files", "/tmp")
 			//获取当前系统架构
 			os_cmd := "sudo uname  -m"
@@ -47,7 +44,7 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 				}
 				<-chData
 				defer jobGroup.Done()
-				logger.Log.Info("物理机: ", host, "···········KVM安装完成···········")
+				logger.Log.Infof("物理机: %s 虚拟化环境安装完成", host)
 			case "aarch64":
 				for _, cmd := range arm_commands {
 					_, _, err := ExecCmdBySSH(ssh_client, net.IP(host), cmd)
@@ -57,11 +54,11 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 				}
 				<-chData
 				defer jobGroup.Done()
-				logger.Log.Info("物理机: ", host, "···········KVM安装完成···········")
+				logger.Log.Infof("物理机: %s 虚拟化环境安装完成", host)
 			default:
 				<-chData
 				defer jobGroup.Done()
-				logger.Log.Error("Unsupported system architecture")
+				logger.Log.Error("不支持的os系统")
 			}
 
 		}(host)

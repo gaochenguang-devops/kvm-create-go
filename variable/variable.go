@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"vm/logger"
 )
 
 type Pm struct {
@@ -97,50 +98,50 @@ const X86_tem = `{{if contains .Os "arm"}}
     </devices>
 </domain>
  {{else}}
-<domain type='kvm'>
-<name>{{.Hostname}}</name>
-<vcpu>{{.Cpu}}</vcpu>
-<memory>{{.Mem}}</memory>
-<os>
-	<type arch='x86_64'>hvm</type>
-	<boot dev='hd'/>
-</os>
-<devices>
-	<emulator>/usr/libexec/qemu-kvm</emulator>
-	<disk type='file' device='disk'>
-		<source file='/apps/vmimages/{{.Hostname}}/sys_disk'/>
-		<target dev='vda'/>
-		<driver name='qemu' type='qcow2' cache='none'/>
-	</disk>
-	<disk type='file' device='cdrom'>
-		<source file='/apps/vmimages/{{.Hostname}}/init.iso'/>
-		<target dev='hdc'/>
-		<readonly/>
-		<driver name='qemu' type='raw'/>
-	</disk>
-	{{if .Data_disk}}
-        <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
-            <target dev='vdb'/>
-            <driver name='qemu' type='qcow2' cache='none'/>
-        </disk>
-	{{end}}
-	<controller type='scsi' index='0' model='virtio-scsi'>
-		<address type='pci' domain='0x0000' bus='0x00' slot='0x09' function='0x0'/>
-	</controller>
-	{{range .Ip}}<interface type='bridge'>
-    <source bridge='br{{.Vlan}}'/>
-    <mac address='{{.Mac}}'/>
-    <model type='virtio'/>
-    </interface>{{end}}
-	<graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
-	<input type='tablet' bus='usb'/>
-	<serial type='pty'>
-	<target port='0'/>
-	</serial>
-	<console type='pty'>
-		<target type='serial' port='0'/>
-	</console>
+	<domain type='kvm'>
+	<name>{{.Hostname}}</name>
+	<vcpu>{{.Cpu}}</vcpu>
+	<memory>{{.Mem}}</memory>
+	<os>
+		<type arch='x86_64'>hvm</type>
+		<boot dev='hd'/>
+	</os>
+	<devices>
+		<emulator>/usr/libexec/qemu-kvm</emulator>
+		<disk type='file' device='disk'>
+			<source file='/apps/vmimages/{{.Hostname}}/sys_disk'/>
+			<target dev='vda'/>
+			<driver name='qemu' type='qcow2' cache='none'/>
+		</disk>
+		<disk type='file' device='cdrom'>
+			<source file='/apps/vmimages/{{.Hostname}}/init.iso'/>
+			<target dev='hdc'/>
+			<readonly/>
+			<driver name='qemu' type='raw'/>
+		</disk>
+		{{if .Data_disk}}
+			<disk type='file' device='disk'>
+				<source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
+				<target dev='vdb'/>
+				<driver name='qemu' type='qcow2' cache='none'/>
+			</disk>
+		{{end}}
+		<controller type='scsi' index='0' model='virtio-scsi'>
+			<address type='pci' domain='0x0000' bus='0x00' slot='0x09' function='0x0'/>
+		</controller>
+		{{range .Ip}}<interface type='bridge'>
+		<source bridge='br{{.Vlan}}'/>
+		<mac address='{{.Mac}}'/>
+		<model type='virtio'/>
+		</interface>{{end}}
+		<graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
+		<input type='tablet' bus='usb'/>
+		<serial type='pty'>
+		<target port='0'/>
+		</serial>
+		<console type='pty'>
+			<target type='serial' port='0'/>
+		</console>
 	</devices>
 	<features>
 		<acpi/>
@@ -188,7 +189,6 @@ func init() {
 		return
 	}
 	defer file.Close()
-
 	// 创建一个扫描器来读取文件内容
 	scanner := bufio.NewScanner(file)
 	for scanner.Scan() {
@@ -200,12 +200,11 @@ func init() {
 			value := strings.TrimSpace(parts[1]) // 去除值前后的空格
 			OsMap[key] = value                   // 将键值对存入map中
 		} else {
-			fmt.Println("无法解析的行:", line)
+			logger.Log.Errorf("无法解析的行: %s", line)
 		}
 	}
-
 	if err := scanner.Err(); err != nil {
-		fmt.Println("读取文件时出错:", err)
+		logger.Log.Errorf("读取文件出错: %s", err)
 	}
 
 }

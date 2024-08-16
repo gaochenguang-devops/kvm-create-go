@@ -22,9 +22,9 @@ func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) erro
 	}
 	normal, abor := ValidateIPStr(info)
 	if len(abor) != 0 {
-		logger.Log.Panic("IP: ", abor, "输入异常")
+		logger.Log.Panicf("IP: %s 输入异常", abor)
 	} else {
-		logger.Log.Debug(normal, "校验通过")
+		logger.Log.Debugf("%s: 校验通过", normal)
 	}
 	hosts := strings.Split(info, ",")
 	for _, host := range hosts {
@@ -33,17 +33,16 @@ func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) erro
 			//创建ssh连接
 			ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
 			defer func() {
-				logger.Log.Info("主机：", host, " 连接关闭")
+				logger.Log.Infof("主机：%s 连接关闭", host)
 				ssh_client.Close()
 			}()
 			for _, vm := range vms {
-				singleCreate(vm, ssh_client, host)
+				singleCreate(ssh_client, host, vm)
 			}
 		} else {
-			logger.Log.Warn("物理机： ", host, " 不在parameter.xlsx清单中的宿主机中，无法创建")
+			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中,无法创建, ", host)
 		}
 	}
-
 	return nil
 }
 
@@ -56,56 +55,44 @@ func VmAllCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) {
 		chData <- 1
 		jobGroup.Add(1)
 		go HostCreateVm(host, runFlags, vms, &jobGroup, chData)
-		// wg.Add(1)
-		// //创建ssh连接
-		// ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
-		// defer func() {
-		// 	logger.Log.Info("主机：", host, " 连接关闭")
-		// 	ssh_client.Close()
-		// }()
-		// //每台pm都创建/apps/vmimages/.cache目录
-		// IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
-		// for _, vm := range vms {
-		// 	singleCreate(vm, ssh_client, host)
-		// }
+
 	}
 	jobGroup.Wait()
-	logger.Log.Info("所有宿主机完成创建~~~")
+	logger.Log.Info("all done ")
 }
 
 // 封装pm创建vm
 func HostCreateVm(host string, runFlags *variable.Flags, vms []variable.Vm, jobGroup *sync.WaitGroup, chData chan int) {
 	ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
 	defer func() {
-		logger.Log.Info("主机：", host, " 连接关闭")
+		logger.Log.Infof("主机：%s 连接关闭", host)
 		ssh_client.Close()
 	}()
 	//每台pm都创建/apps/vmimages/.cache目录
 	IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
 	for _, vm := range vms {
-		singleCreate(vm, ssh_client, host)
+		singleCreate(ssh_client, host, vm)
 	}
 	<-chData
 	defer jobGroup.Done()
 }
 
 // 虚机启动
-func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
-	chown_qemu := "sudo chown qemu.qemu -R " + path
-	define := "sudo /usr/bin/virsh define " + depath
-	start := "sudo /usr/bin/virsh start " + vm.Hostname
-	auto_start := "sudo /usr/bin/virsh autostart " + vm.Hostname
+func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) (string, error) {
+	chown_qemu := fmt.Sprintf("sudo chown qemu.qemu -R %s", path)
+	define := fmt.Sprintf("sudo /usr/bin/virsh define %s", depath)
+	start := fmt.Sprintf("sudo /usr/bin/virsh start %s", vm.Hostname)
+	auto_start := fmt.Sprintf("sudo /usr/bin/virsh autostart %s", vm.Hostname)
+
 	commands := []string{chown_qemu, define, start, auto_start}
 	for _, cmd := range commands {
 		_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 		if err != nil {
-			logger.Log.Panic(err)
-			return err
+			return "", err
 		}
-
 	}
-	logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 管理网IP：", vm.Ip[0].Mip, " 创建完成---------------")
-	return nil
+	msg := fmt.Sprintf("宿主机IP: %s 虚拟机： %s 管理网ip: %s 创建完成", host, vm.Hostname, vm.Ip[0].Mip)
+	return msg, nil
 }
 
 // 初始化iso文件
@@ -113,7 +100,6 @@ func GenerateIso(sshclient *ssh.Client, host net.IP, dst string, src string) err
 	err := IsFileOrDirExist(sshclient, dst)
 	if err != nil {
 		cmd := "sudo /usr/bin/genisoimage -J -R -o  " + dst + "  " + src
-		// cmd, _ := fmt.Printf("/usr/bin/genisoimage -J -R -o %s %s", dst, src)
 		_, _, err := ExecCmdBySSH(sshclient, host, cmd)
 		return err
 	}
@@ -124,10 +110,6 @@ func GenerateIso(sshclient *ssh.Client, host net.IP, dst string, src string) err
 func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 	//生成宿主机网卡配置
 	for _, value := range vm.Ip {
-
-		// cmd_bond := "/usr/sbin/vconfig add " + value.Net + value.Vlan
-		// cmd_bond_up := "/usr/sbin/ip link set " + value.Net + " up"
-		// cmd_addbr_bond := "/usr/sbin/brctl addif br" + value.Vlan + value.Net + value.Vlan
 		br := "/etc/sysconfig/network-scripts/ifcfg-br" + value.Vlan
 		bond := "/etc/sysconfig/network-scripts/ifcfg-" + value.Net + "." + value.Vlan
 
@@ -157,24 +139,32 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 }
 
 // 系统盘扩容
-func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile string) {
+func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile string) (string, error) {
 	cmd := "sudo /usr/bin/qemu-img  info " + dstfile + " |grep virtual|awk '{print $3}'"
 	srcsize, _, err := ExecCmdBySSH(sshclient, host, cmd)
+	if err != nil {
+		return "", err
+	}
 	src_size, _ := strconv.Atoi(strings.TrimSuffix(RemoveNewLine(srcsize), "G"))
 	if err != nil {
-		logger.Log.Error(err)
+		return "", err
 	}
 	if dstsize <= src_size {
-		logger.Log.Debug("系统盘大小大于预期或相等，无需处理 大小：", dstsize)
+		msg := fmt.Sprintf("系统盘大小大于预期或相等，无需处理 大小：%d", dstsize)
+		return msg, nil
 	} else if dstsize > src_size {
 		diffsize := dstsize - src_size
 		cmd = "sudo /usr/bin/qemu-img  resize " + dstfile + " +" + strconv.Itoa(diffsize) + "G"
-		ExecCmdBySSH(sshclient, host, cmd)
+		_, _, err := ExecCmdBySSH(sshclient, host, cmd)
+		if err != nil {
+			return "", err
+		}
+
 	}
+	return "", err
 }
 
-func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
-
+func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 	//系统文件名
 	Os := variable.OsMap[vm.Os]
 	//虚机数据目录
@@ -189,15 +179,12 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 	judge := "sudo /usr/bin/virsh list --all |grep -w " + vm.Hostname + " | wc -l"
 	info, _, _ := ExecCmdBySSH(ssh_client, net.IP(host), judge)
 	if RemoveNewLine(info) != "1" {
-		logger.Log.Info("-----------宿主机IP: ", host, " 虚拟机：", vm.Hostname, " 开始创建---------------")
+		logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 开始创建", host, vm.Hostname, vm.Ip[0].Mip)
 		//创建逻辑
-
 		IsDirExistCreate(ssh_client, remote_vm_dir)
 		IsDirExistCreate(ssh_client, remote_vm_deploy_init)
-		//TemplateCreate(ssh_client, "info", X86_tem, vm, remote_vm_deploy)
 		TemplateCreateByFunc(ssh_client, "info", variable.X86_tem, vm, remote_vm_deploy)
 		TemplateCreate(ssh_client, "info", variable.Net_tem, vm, remote_vm_net)
-
 		// 创建初始化脚本
 		content, err := os.ReadFile("init/init.sh")
 		if err != nil {
@@ -215,7 +202,7 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 		//传输系统盘
 		err = IsFileOrDirExist(ssh_client, variable.Remote_vm_cache_dir+Os)
 		if err != nil {
-			logger.Log.Info("虚拟机镜像传输中，较慢，请耐心等待···")
+			logger.Log.Infof("%s,虚拟机镜像传输中，较慢，请耐心等待···", Os)
 			err = Copy(ssh_client, net.ParseIP(host), Os, variable.Remote_vm_cache_dir+Os)
 			if err != nil {
 				log.Panic(err)
@@ -228,9 +215,8 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 			_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
 			SysdiskExtend(ssh_client, net.IP(host), vm.Os_disk, remote_vm_sys_disk)
 		} else {
-			logger.Log.Info(remote_vm_sys_disk, "已存在")
+			logger.Log.Infof("系统盘：%s 已存在", remote_vm_sys_disk)
 		}
-
 		//创建数据盘
 		remote_vm_data_disk := remote_vm_dir + "/data_disk"
 		data_disk_size := strconv.Itoa(vm.Data_disk) + "G"
@@ -238,18 +224,22 @@ func singleCreate(vm variable.Vm, ssh_client *ssh.Client, host string) {
 			err = IsFileOrDirExist(ssh_client, remote_vm_data_disk)
 			if err != nil {
 				cmd := "sudo /usr/bin/qemu-img create -f qcow2 " + remote_vm_data_disk + " " + data_disk_size
-				_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
-			} else {
-				logger.Log.Info(remote_vm_data_disk, "已存在")
+				_, _, err = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
+				if err != nil {
+					logger.Log.Error(err)
+				}
 			}
-
+			logger.Log.Infof("%s: 已存在", remote_vm_sys_disk)
 		} else {
-			logger.Log.Debug("无数据盘")
+			logger.Log.Debugf("%s: 无需数据盘", vm.Hostname)
 		}
-
-		DefineAndStart(ssh_client, host, remote_vm_dir, remote_vm_deploy, vm)
+		//启动
+		msg, err := DefineAndStart(ssh_client, host, remote_vm_dir, remote_vm_deploy, vm)
+		if err != nil {
+			logger.Log.Panic(err)
+		}
+		logger.Log.Info(msg)
 	} else {
-		logger.Log.Info("----------虚拟机：" + vm.Hostname + ":  已存在，无法创建---------")
+		logger.Log.Warnf("宿主机IP: %s 虚拟机： %s 管理网ip: %s 已存在，无法创建", host, vm.Hostname, vm.Ip[0].Mip)
 	}
-
 }

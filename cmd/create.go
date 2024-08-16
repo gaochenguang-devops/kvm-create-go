@@ -33,7 +33,7 @@ func RunCmd() *cobra.Command {
 	runCmd.Flags().StringVarP(&runFlags.Password, "password", "p", "1", "ssh密码")
 	runCmd.Flags().IntVarP(&runFlags.Port, "port", "P", 22, "ssh端口")
 	runCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
-	runCmd.Flags().IntVarP(&runFlags.Concurrency, "concurrency", "f", 1, "指定host并发数，默认为1")
+	runCmd.Flags().IntVarP(&runFlags.Concurrency, "concurrency", "f", 1, "指定host并发数,默认为1")
 	return runCmd
 
 }
@@ -47,11 +47,10 @@ func runWithArgs(runFlags *variable.Flags) error {
 	}
 	//指定主机ip参数不为空
 	if len(runFlags.Hosts) != 0 {
-		//正常则单台创建
-
+		//单台创建
 		utils.VmSingleCreate(pms, runFlags)
 	} else {
-
+		//批量创建
 		utils.VmAllCreate(pms, runFlags)
 	}
 	return err
