@@ -31,6 +31,7 @@ func DelCmd() *cobra.Command {
 	delCmd.Flags().StringVarP(&delFlags.Password, "password", "p", "1", "ssh密码")
 	delCmd.Flags().IntVarP(&delFlags.Port, "port", "P", 22, "ssh端口")
 	delCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
+	delCmd.Flags().BoolVarP(&delFlags.Sf, "Secret", "s", false, "是否免密执行,默认false")
 	return delCmd
 }
 

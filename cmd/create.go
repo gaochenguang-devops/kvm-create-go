@@ -34,6 +34,7 @@ func RunCmd() *cobra.Command {
 	runCmd.Flags().IntVarP(&runFlags.Port, "port", "P", 22, "ssh端口")
 	runCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "确认是否开始创建。默认False")
 	runCmd.Flags().IntVarP(&runFlags.Concurrency, "concurrency", "f", 1, "指定host并发数,默认为1")
+	runCmd.Flags().BoolVarP(&runFlags.Sf, "Secret", "s", false, "是否免密执行,默认false")
 	return runCmd
 
 }

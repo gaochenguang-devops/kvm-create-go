@@ -31,7 +31,7 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 			jobGroup.Add(1)
 			//创建ssh连接
 			go func(host string) {
-				ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
+				ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
 				defer ssh_client.Close()
 				info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
 				fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
@@ -55,7 +55,7 @@ func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags,
 		jobGroup.Add(1)
 		//匿名函数执行命令
 		go func(host string) {
-			ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password)
+			ssh_client := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
 			defer ssh_client.Close()
 			info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
 			fmt.Printf(" 主机: [%s],执行命令: [ %s ] ,命令输出: \n %s\n", host, commond.Command, info)

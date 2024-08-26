@@ -49,7 +49,7 @@ func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip varia
 
 // containsFunc 是一个自定义函数，用于检查一个字符串是否包含另一个字符串。
 var containsFunc = func(s, substr string) bool {
-	logger.Log.Info("虚机系统为：", s)
+	logger.Log.Info("虚机系统为: ", s)
 	return strings.Contains(s, substr)
 }
 

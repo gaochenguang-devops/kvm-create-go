@@ -7,11 +7,74 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"runtime"
+	"time"
 	"vm/logger"
 
+	"github.com/mitchellh/go-homedir"
 	"github.com/pkg/sftp"
 	"golang.org/x/crypto/ssh"
 )
+
+func publicKeyAuthFunc(kPath string) ssh.AuthMethod {
+
+	keyPath, err := homedir.Expand(kPath)
+	if err != nil {
+		logger.Log.Fatal("查找密钥的主目录失败", err)
+	}
+	key, err := os.ReadFile(keyPath)
+	if err != nil {
+		logger.Log.Fatal("ssh 密钥文件读取失败", err)
+	}
+
+	signer, err := ssh.ParsePrivateKey(key)
+	if err != nil {
+		logger.Log.Fatal("ssh 关键签名失败", err)
+	}
+	return ssh.PublicKeys(signer)
+}
+
+// 获取ssh连接
+func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth bool) *ssh.Client {
+	con := &ssh.ClientConfig{
+		Timeout: time.Second,
+		User:    user,
+		// Auth: []ssh.AuthMethod{
+		// 	ssh.Password(password),
+		// },
+		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
+			return nil
+		},
+	}
+	homeDir, err := os.UserHomeDir()
+	sshKeyPath := "/root/.ssh/id_rsa"
+	if err != nil {
+		logger.Log.Errorf("获取家目录失败,%s", err)
+	}
+	switch runtime.GOOS {
+	case "windows":
+		sshKeyPath = fmt.Sprintf("%s\\.ssh\\id_rsa", homeDir)
+	case "linux":
+		sshKeyPath = fmt.Sprintf("%s/.ssh/id_rsa", homeDir)
+	default:
+		logger.Log.Errorf("未知系统: %s", runtime.GOOS)
+	}
+
+	addr := fmt.Sprintf("%s:%d", host, port)
+	if rsa_auth {
+		con.Auth = []ssh.AuthMethod{publicKeyAuthFunc(sshKeyPath)}
+	} else {
+		con.Auth = []ssh.AuthMethod{ssh.Password((password))}
+	}
+	sshClient, err := ssh.Dial("tcp", addr, con)
+	if err != nil {
+		logger.Log.Errorf("主机: %s ssh连接建立失败,请检查端口或者密码", host)
+		logger.Log.Panic(err)
+	} else {
+		logger.Log.Infof("主机: %s 连接建立完成", host)
+	}
+	return sshClient
+}
 
 // 获取sftp连接
 func Getsftpclient(client *ssh.Client) *sftp.Client {
@@ -20,28 +83,6 @@ func Getsftpclient(client *ssh.Client) *sftp.Client {
 		logger.Log.Panic("创建sftp客户端失败", err)
 	}
 	return ftpclient
-}
-
-// 获取ssh连接
-func GetSSHConect(host net.IP, user string, port int, password string) *ssh.Client {
-	con := &ssh.ClientConfig{
-		User: user,
-		Auth: []ssh.AuthMethod{
-			ssh.Password(password),
-		},
-		HostKeyCallback: func(hostname string, remote net.Addr, key ssh.PublicKey) error {
-			return nil
-		},
-	}
-	addr := fmt.Sprintf("%s:%d", host, port)
-	sshClient, err := ssh.Dial("tcp", addr, con)
-	if err != nil {
-		logger.Log.Errorf("主机: %s ssh连接建立失败,请检查端口或者密码", host)
-		logger.Log.Panic(err)
-	} else {
-		logger.Log.Infof("主机：%s 连接建立完成", host)
-	}
-	return sshClient
 }
 
 // 目录传输

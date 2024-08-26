@@ -16,7 +16,7 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 		jobGroup.Add(1)
 		go func(host string) {
 			//创建ssh连接
-			ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password)
+			ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password, installflags.Sf)
 			defer func() {
 				ssh_client.Close()
 			}()

@@ -33,7 +33,8 @@ func ShellCmd() *cobra.Command {
 	shellCmd.Flags().StringVarP(&shellFlags.Password, "password", "p", "1", "ssh密码")
 	shellCmd.Flags().IntVarP(&shellFlags.Port, "port", "P", 22, "ssh端口")
 	shellCmd.Flags().StringVarP(&com.Command, "commond", "c", "", "需要执行的shell命令")
-	shellCmd.Flags().IntVarP(&shellFlags.Concurrency, "concurrency", "f", 1, "指定host并发数，默认为1")
+	shellCmd.Flags().IntVarP(&shellFlags.Concurrency, "concurrency", "f", 1, "指定host并发数,默认为1")
+	shellCmd.Flags().BoolVarP(&shellFlags.Sf, "Secret", "s", false, "是否免密执行,默认false")
 	return shellCmd
 }
 

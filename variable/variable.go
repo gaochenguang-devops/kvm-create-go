@@ -39,6 +39,7 @@ type Flags struct {
 	Port        int
 	Hosts       string
 	Concurrency int
+	Sf          bool
 }
 
 type Commands struct {

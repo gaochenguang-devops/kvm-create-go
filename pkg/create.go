@@ -31,9 +31,9 @@ func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) erro
 		if _, ok := pms[host]; ok {
 			vms := pms[host]
 			//创建ssh连接
-			ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
+			ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password, runFlags.Sf)
 			defer func() {
-				logger.Log.Infof("主机：%s 连接关闭", host)
+				logger.Log.Infof("主机: %s 连接关闭", host)
 				ssh_client.Close()
 			}()
 			for _, vm := range vms {
@@ -63,9 +63,9 @@ func VmAllCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) {
 
 // 封装pm创建vm
 func HostCreateVm(host string, runFlags *variable.Flags, vms []variable.Vm, jobGroup *sync.WaitGroup, chData chan int) {
-	ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password)
+	ssh_client := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password, runFlags.Sf)
 	defer func() {
-		logger.Log.Infof("主机：%s 连接关闭", host)
+		logger.Log.Infof("主机: %s 连接关闭", host)
 		ssh_client.Close()
 	}()
 	//每台pm都创建/apps/vmimages/.cache目录
@@ -228,8 +228,9 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 				if err != nil {
 					logger.Log.Error(err)
 				}
+			} else {
+				logger.Log.Infof("%s: 已存在", remote_vm_sys_disk)
 			}
-			logger.Log.Infof("%s: 已存在", remote_vm_sys_disk)
 		} else {
 			logger.Log.Debugf("%s: 无需数据盘", vm.Hostname)
 		}

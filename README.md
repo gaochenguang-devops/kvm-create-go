@@ -1,3 +1,15 @@
+
+
+v1.4: 优化虚拟机删除方式，将rm改为mv
+
+v1.5: 支持虚拟机初始化ipv6
+
+v1.5.3: 新增支持免密执行
+
+
+
+
+
 ### 1 脚本目录
 
 ```
@@ -235,4 +247,18 @@ time="2024-07-22 12:32:46" level=info msg="主机：192.168.10.202 连接建立�
     inet6 fe80::e0b1:9aff:fe1c:a648/64 scope link
        valid_lft forever preferred_lft forever
 ```
+
+6） 免密执行
+
+```
+kvm-create-go  shell -c 'ip a' -s 
+INFO[2024-08-26 16:44:39] [LOG]: [ 主机: 192.168.10.132 连接建立完成 ]
+ 主机: [192.168.10.132],执行命令: [ ip a ] ,命令输出: 
+ 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN group default qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+    inet 127.0.0.1/8 scope host lo
+       valid_lft forever preferred_lft forever
+```
+
+
 

@@ -44,7 +44,7 @@ func Init(options LogOptions) error {
 		},
 	}
 	w1 := os.Stdout
-	w2, _ := os.OpenFile(".deploy.log", os.O_WRONLY|os.O_CREATE, 0644)
+	w2, _ := os.OpenFile(".deploy.log", os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
 	Log.SetOutput(io.MultiWriter(w1, w2))
 	return nil
 }
