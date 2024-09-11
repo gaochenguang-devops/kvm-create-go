@@ -23,7 +23,7 @@ var rootCmd = &cobra.Command{
 	Use:   "kvm-create-go",
 	Short: "虚拟机创建工具",
 	Long: `
-	这是一个虚拟机创建脚本，可以一键完成kvm虚拟机创建`,
+	这是一个虚拟机创建脚本,可以一键完成kvm虚拟机创建`,
 }
 
 func Execute() {
@@ -35,7 +35,7 @@ func Execute() {
 
 func init() {
 	cobra.OnInitialize(initConfig)
-	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd(), ShellCmd())
+	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd(), ShellCmd(), LocalCreateCmd(), LocalDeleteCmd())
 	// rootCmd.Flags().BoolP("run", "r", false, "Help message for toggle")
 	rootCmd.PersistentFlags().StringVar(&rootOpt.cfgFile, "config", "", "config file (default is ./parameter.xlsx)")
 	rootCmd.PersistentFlags().BoolVarP(&rootOpt.debugModeOn, "debug", "d", false, "turn on debug mode")

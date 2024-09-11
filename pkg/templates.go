@@ -11,13 +11,11 @@ import (
 )
 
 func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm variable.Vm, path string) string {
-
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
 		logger.Log.Panic(err)
 
 	}
-
 	//获取替换后的yaml模板
 	var buffer bytes.Buffer
 	err = tmp.Execute(&buffer, vm)
@@ -29,8 +27,41 @@ func TemplateCreate(ssh_client *ssh.Client, name string, tem string, vm variable
 	return result
 }
 
+func LocalTemplateCreate(name string, tem string, vm variable.Vm, path string) string {
+	tmp, err := template.New(name).Parse(tem)
+	if err != nil {
+		logger.Log.Panic(err)
+
+	}
+	//获取替换后的yaml模板
+	var buffer bytes.Buffer
+	err = tmp.Execute(&buffer, vm)
+	if err != nil {
+		logger.Log.Panic(err)
+	}
+	result := buffer.String()
+	LocalIsFileExistCreate(path, result)
+	return result
+}
+
 func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip variable.Ip, path string) string {
 
+	tmp, err := template.New(name).Parse(tem)
+	if err != nil {
+		logger.Log.Panic(err)
+	}
+	//获取替换后的yaml模板
+	var buffer bytes.Buffer
+	err = tmp.Execute(&buffer, ip)
+	if err != nil {
+		logger.Log.Panic(err)
+	}
+	result := buffer.String()
+	IsFileExistCreate(ssh_client, path, result)
+	return result
+}
+
+func LocalTemplateNetCreate(name string, tem string, ip variable.Ip, path string) string {
 	tmp, err := template.New(name).Parse(tem)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -43,7 +74,7 @@ func TemplateNetCreate(ssh_client *ssh.Client, name string, tem string, ip varia
 		logger.Log.Panic(err)
 	}
 	result := buffer.String()
-	IsFileExistCreate(ssh_client, path, result)
+	LocalIsFileExistCreate(path, result)
 	return result
 }
 
@@ -67,5 +98,22 @@ func TemplateCreateByFunc(ssh_client *ssh.Client, name string, tem string, vm va
 	}
 	result := buffer.String()
 	IsFileExistCreate(ssh_client, path, result)
+	return result
+}
+
+func LocalTemplateCreateByFunc(name string, tem string, vm variable.Vm, path string) string {
+
+	tmp := template.Must(template.New(name).Funcs(template.FuncMap{
+		"contains": containsFunc,
+	}).Parse(tem))
+
+	//获取替换后的yaml模板
+	var buffer bytes.Buffer
+	err := tmp.Execute(&buffer, vm)
+	if err != nil {
+		logger.Log.Panic(err)
+	}
+	result := buffer.String()
+	LocalIsFileExistCreate(path, result)
 	return result
 }

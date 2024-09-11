@@ -9,6 +9,7 @@ import (
 	"math/big"
 	"net"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -91,6 +92,21 @@ func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stder
 	return stdoutBuf.String(), "", err
 }
 
+// 本地执行shell命令
+func ExecCmdLocally(cmd string) (stdout string, stderr string, err error) {
+	// 使用 exec 包执行本地命令
+	cmds := exec.Command("bash", "-c", cmd) // 或者使用其他shell，比如cmd.exe在Windows上
+	var stdoutBuf, stderrBuf bytes.Buffer
+	cmds.Stdout = &stdoutBuf
+	cmds.Stderr = &stderrBuf
+	err = cmds.Run() // 执行命令
+	if err != nil {
+		return "", "命令执行失败", err
+	}
+	logger.Log.Debugf("本地命令[%s]执行成功", cmd)             // 可选，仅在调试时使用
+	return stdoutBuf.String(), stderrBuf.String(), nil // 返回标准输出和错误输出
+}
+
 // 统计目录下所有文件数量
 func CountDirFiles(dirName string) int {
 	var count int
@@ -108,7 +124,7 @@ func CountDirFiles(dirName string) int {
 	return count
 }
 
-// 判断文件或者目录是否存在
+// ssh判断文件或者目录是否存在
 func IsFileOrDirExist(sshClient *ssh.Client, remoteFilePath string) error {
 	sftpClient := Getsftpclient(sshClient)
 	defer sftpClient.Close()
@@ -121,7 +137,7 @@ func IsFileOrDirExist(sshClient *ssh.Client, remoteFilePath string) error {
 	return err
 }
 
-// 判断目录是否存在，不存在则创建
+// ssh判断目录是否存在，不存在则创建
 func IsDirExistCreate(sshClient *ssh.Client, remoteFilePath string) error {
 	sftpClient := Getsftpclient(sshClient)
 	defer sftpClient.Close()
@@ -138,7 +154,7 @@ func IsDirExistCreate(sshClient *ssh.Client, remoteFilePath string) error {
 	return err
 }
 
-// 判断文件是否存在，不存在则创建
+// ssh判断文件是否存在，不存在则创建
 func IsFileExistCreate(sshClient *ssh.Client, remoteFilePath string, text string) error {
 	sftpClient := Getsftpclient(sshClient)
 	defer sftpClient.Close()
@@ -161,10 +177,73 @@ func IsFileExistCreate(sshClient *ssh.Client, remoteFilePath string, text string
 	return err
 }
 
+// 本地指定的目录是否存在，如果不存在则创建它
+func LocalIsDirExistsCreate(path string) error {
+	// 检查目录是否存在
+	if _, err := os.Stat(path); os.IsNotExist(err) {
+		// 如果目录不存在，则创建它
+		err := os.MkdirAll(path, 0755) // 0755是目录的权限
+		if err != nil {
+			return err // 返回错误
+		}
+	}
+	return nil // 返回nil表示目录存在或已成功创建
+}
+
+// 本地判断文件是否存在
+func LocalIsFileOrDirExists(filePath string) error {
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
+// 本地判断文件是否存在，不存在则创建并写入内容
+func LocalIsFileExistCreate(localFilePath string, text string) error {
+	// 检查文件是否存在
+	if _, err := os.Stat(localFilePath); os.IsNotExist(err) {
+		// 文件不存在，创建文件
+		f, err := os.Create(localFilePath)
+		if err != nil {
+			logger.Log.Fatal("创建文件失败:", err)
+		}
+		defer f.Close()
+
+		// 写入内容到文件
+		if _, err := f.Write([]byte(text)); err != nil {
+			logger.Log.Error("写入文件失败:", err)
+		}
+		logger.Log.Debugf("%s 创建完成", localFilePath)
+	} else {
+		// 文件已存在
+		logger.Log.Debugf("%s 已存在", localFilePath)
+	}
+	return nil
+}
+
 // 判断ip格式
 func isValidIP(ip string) bool {
 	parsedIP := net.ParseIP(ip)
 	return parsedIP != nil
+}
+
+// FileOrDirExists 检查给定的路径是否为一个文件或目录
+func FileOrDirExists(path string) (bool, error) {
+	// 使用os.Stat对给定路径进行测试
+	_, err := os.Stat(path)
+	if err == nil {
+		// 如果err为nil，说明路径存在
+		return true, nil
+	}
+
+	// 如果路径不存在，或者是一个无法访问的路径（如权限问题），则返回错误
+	if os.IsNotExist(err) {
+		// 对于特定错误码IsExist和返回其他非文件类型，都需要针对需求来判断是否是应该直接视为false。此例子假定我们要让这两种情况为false。
+		return false, nil // 假设路径不存在为false，并返回nil错误
+	}
+
+	// 其他错误情况（如权限问题）返回具体的错误信息
+	return false, err // 如果其他错误，则认为不存在并返回具体错误信息
 }
 
 // 判断ip段 ip格式

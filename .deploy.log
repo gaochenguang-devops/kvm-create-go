@@ -8,3 +8,95 @@
 [31mERRO[0m[2024-08-26 16:43:42] [LOG]: [ 主机: 192.168.10.132 ssh连接建立失败,请检查端口或者密码 ] 
 [31mPANI[0m[2024-08-26 16:43:42] [LOG]: [ ssh: handshake failed: ssh: unable to authenticate, attempted methods [none password], no supported methods remain ] 
 [36mINFO[0m[2024-08-26 16:44:39] [LOG]: [ 主机: 192.168.10.132 连接建立完成 ]         
+[31mERRO[0m[2024-09-11 14:12:50] [LOG]: [ IP 192.168.10.132 is valid
+ ]       
+[31mERRO[0m[2024-09-11 14:15:59] [LOG]: [ IP 192.168.10.132 is valid ]        
+[31mERRO[0m[2024-09-11 14:16:42] [LOG]: [ IP 192.168.10.1321 不合法 ]            
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l]执行失败: exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist
+ ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 宿主机IP: 192.168.10.132 虚拟机： EULER-TEST-3 管理网ip: 192.168.101.204 开始创建 ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 虚机系统为: bclinux_euler21_qcow2 ]      
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ /apps/vmimages/EULER-TEST-3/deployment.yaml 创建完成
+ ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ /apps/vmimages/EULER-TEST-3/init//context.txt 创建完成
+ ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ /apps/vmimages/EULER-TEST-3/init/init.sh 创建完成
+ ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ bclinux-for-euler_x86_500g-20240119.qcow2,虚拟机镜像传输中，较慢，请耐心等待··· ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2]执行失败: exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist
+ ] 
+[31mERRO[0m[2024-09-11 16:47:02] [LOG]: [ exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk]执行失败: exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist
+ ] 
+[31mERRO[0m[2024-09-11 16:47:02] [LOG]: [ exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}']执行失败: exec: "sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}'": file does not exist
+ ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G]执行失败: exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist
+ ] 
+[31mERRO[0m[2024-09-11 16:47:02] [LOG]: [ exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:47:02] [LOG]: [ 本地命令[sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3]执行失败: exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist
+ ] 
+[31mPANI[0m[2024-09-11 16:47:02] [LOG]: [ exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l]执行失败: exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ 宿主机IP: 192.168.10.132 虚拟机： EULER-TEST-3 管理网ip: 192.168.101.204 开始创建 ] 
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/templates.go:83 vm/pkg.glob..func1() [LOG]: [ 虚机系统为: bclinux_euler21_qcow2 ]      
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/deployment.yaml 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init//context.txt 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init/init.sh 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:153 vm/pkg.create() [LOG]: [ bclinux-for-euler_x86_500g-20240119.qcow2,虚拟机镜像传输中，较慢，请耐心等待··· ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2]执行失败: exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:159 vm/pkg.create() [LOG]: [ exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk]执行失败: exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:168 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}']执行失败: exec: "sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}'": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G]执行失败: exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:183 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3]执行失败: exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mPANI[0m[2024-09-11 16:49:37]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:194 vm/pkg.create() [LOG]: [ exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l]执行失败: exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:134 vm/pkg.create() [LOG]: [ 宿主机IP: 192.168.10.132 虚拟机： EULER-TEST-3 管理网ip: 192.168.101.204 开始创建 ] 
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/templates.go:83 vm/pkg.glob..func1() [LOG]: [ 虚机系统为: bclinux_euler21_qcow2 ]      
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/deployment.yaml 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init//context.txt 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init/init.sh 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:157 vm/pkg.create() [LOG]: [ bclinux-for-euler_x86_500g-20240119.qcow2,虚拟机镜像传输中，较慢，请耐心等待··· ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2]执行失败: exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:163 vm/pkg.create() [LOG]: [ exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk]执行失败: exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:172 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}']执行失败: exec: "sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}'": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G]执行失败: exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:187 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3]执行失败: exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mPANI[0m[2024-09-11 16:53:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:198 vm/pkg.create() [LOG]: [ exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l]执行失败: exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:133 vm/pkg.create() [LOG]: [ 宿主机IP: 192.168.10.132 虚拟机： EULER-TEST-3 管理网ip: 192.168.101.204 开始创建 ] 
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/templates.go:83 vm/pkg.glob..func1() [LOG]: [ 虚机系统为: bclinux_euler21_qcow2 ]      
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/deployment.yaml 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init//context.txt 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:220 vm/pkg.LocalIsFileExistCreate() [LOG]: [ /apps/vmimages/EULER-TEST-3/init/init.sh 已存在
+ ] 
+[36mINFO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:156 vm/pkg.create() [LOG]: [ bclinux-for-euler_x86_500g-20240119.qcow2,虚拟机镜像传输中，较慢，请耐心等待··· ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2]执行失败: exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:162 vm/pkg.create() [LOG]: [ exec: "sudo cp -a bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk]执行失败: exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:171 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/cp -a /apps/vmimages/.cache/bclinux-for-euler_x86_500g-20240119.qcow2 /apps/vmimages/EULER-TEST-3/sys_disk": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}']执行失败: exec: "sudo /usr/bin/qemu-img  info /apps/vmimages/EULER-TEST-3/sys_disk |grep virtual|awk '{print $3}'": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G]执行失败: exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:186 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/qemu-img create -f qcow2 /apps/vmimages/EULER-TEST-3/data_disk 50G": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3]执行失败: exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mPANI[0m[2024-09-11 16:54:06]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:197 vm/pkg.create() [LOG]: [ exec: "sudo chown qemu.qemu -R /apps/vmimages/EULER-TEST-3": file does not exist ] 
+[31mERRO[0m[2024-09-11 16:57:22]C:/Users/Morning/Desktop/vm/pkg/tools.go:104 vm/pkg.ExecCmdLocally() [LOG]: [ 本地命令[sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l]执行失败: exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[31mPANI[0m[2024-09-11 16:57:22]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[31mPANI[0m[2024-09-11 16:59:12]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 
+[31mPANI[0m[2024-09-11 17:02:04]C:/Users/Morning/Desktop/vm/pkg/localcreate.go:130 vm/pkg.create() [LOG]: [ exec: "sudo /usr/bin/virsh list --all |grep -w EULER-TEST-3 | wc -l": file does not exist ] 

@@ -42,6 +42,10 @@ type Flags struct {
 	Sf          bool
 }
 
+type LocalFlags struct {
+	Ip string
+}
+
 type Commands struct {
 	Command string
 }
