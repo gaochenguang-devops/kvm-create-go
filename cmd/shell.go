@@ -19,13 +19,13 @@ func ShellCmd() *cobra.Command {
 		Use:   "shell",
 		Short: "执行shell命令",
 		Long:  `kvm-create-go shell -c "ip a"`,
-		Run: func(cmd *cobra.Command, args []string) {
+		RunE: func(cmd *cobra.Command, args []string) error {
 			if com.Command != "" {
 				shellWithArgs(shellFlags, com)
 			} else {
-				fmt.Print("shell命令不能为空")
+				return fmt.Errorf("shell命令不能为空")
 			}
-
+			return nil
 		},
 	}
 	shellCmd.Flags().StringVarP(&shellFlags.Hosts, "limit", "l", "", "指定pm")
