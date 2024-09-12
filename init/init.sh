@@ -6,7 +6,7 @@ CONTEXT_FILE="/misc/cd/context.txt"
 log(){
     echo "`date` $1" >> $LOG_FILE
 }
-
+#设置密码，可以自行定义
 set_password(){
     echo root:'GcmTy2o2+vHaWzn1h1E=' | chpasswd
 
@@ -16,7 +16,7 @@ get_value(){
     grep -w $1 $CONTEXT_FILE | awk -F"=" '{print $2}'
 }
 
-set_rhel_hostname(){
+set_hostname(){
     var_hostname=`get_value HOSTNAME`
     if [ ! -z "$var_hostname" ]; then
         log "hostname="$var_hostname
@@ -26,22 +26,25 @@ set_rhel_hostname(){
 }
 
 
-rhel_write_ifcfg(){
+write_ifcfg(){
     ifcfg_file=$1
     device_name=$2
     ip=$3
     netmask=$4
-    gateway=$5
-    ipv6=$6
-    ipv6netmask=$7
-    ipv6gateway=$8
+    def_gateway=$5
+    gateway=$6
+    ipv6=$7
+    ipv6netmask=$8
+    ipv6gateway=$9
     if [ ! -z "${ip}"  ];then
         echo "DEVICE="$device_name > $ifcfg_file
         echo "BOOTPROTO=static" >> $ifcfg_file
         echo "IPADDR="$ip >> $ifcfg_file
         echo "NETMASK="$netmask >> $ifcfg_file
-        if [ ${gateway} != "nogw" ]; then
+        if [ ${def_gateway} != "nogw" ]; then
             echo "GATEWAY="$gateway >> $ifcfg_file
+        else
+            echo "#GATEWAY="$gateway >> $ifcfg_file
         fi
     fi
     if [ ! -z "$ipv6"  ];then
@@ -50,15 +53,17 @@ rhel_write_ifcfg(){
         echo IPV6_DEFROUTE=yes  >> $ifcfg_file
         echo IPV6_FAILURE_FATAL=no  >> $ifcfg_file
         echo "IPV6ADDR="${ipv6}/${ipv6netmask} >> $ifcfg_file
-        if [ ${gateway} != "nogw"  ];then
+        if [ ${def_gateway} != "nogw"  ];then
             echo "IPV6_DEFAULTGW="${ipv6gateway} >> $ifcfg_file
+        else
+            echo "#IPV6_DEFAULTGW="${ipv6gateway} >> $ifcfg_file
         fi
     fi
 
     echo "ONBOOT=yes" >> $ifcfg_file
 }
 
-rhel_set_network(){
+set_network(){
     udev_rules="/etc/udev/rules.d/70-persistent-ipoib.rules"
     if [ -f $udev_rules ];then
         rm -f $udev_rules
@@ -89,7 +94,7 @@ rhel_set_network(){
             log "eth"$i"_ipv6netmask="$var_eth_ipv6netmask
             log "eth"$i"_ipv6gateway="$var_eth_ipv6gateway
 
-            rhel_write_ifcfg  $ifcfg_path$i "eth"$i $var_eth_ip $var_eth_netmask $default_gw $var_eth_ipv6 $var_eth_ipv6netmask $var_eth_ipv6gateway
+            write_ifcfg  $ifcfg_path$i "eth"$i $var_eth_ip $var_eth_netmask $default_gw $var_eth_gateway $var_eth_ipv6 $var_eth_ipv6netmask $var_eth_ipv6gateway
         else
             break;
         fi
@@ -98,7 +103,15 @@ rhel_set_network(){
 }
 
 
-rhel_set_console_ttyS0(){
+#路由添加可以自行定义，不做固定
+#route_add(){
+#
+#
+#}
+
+
+
+set_console_ttyS0(){
     systemctl enable serial-getty@ttyS0.service
     reboot
 }
@@ -113,14 +126,16 @@ else
         exit 1
     else
         log "run init.sh..."
-        log "RHEL set hostname..."
-        set_rhel_hostname
-        log "RHEL set password.."
+        log "set hostname..."
+        set_hostname
+        log "set password.."
         set_password
-        log "RHEL set network..."
-        rhel_set_network
-        log "RHEL set console ttyS0..."
-        rhel_set_console_ttyS0
+        log "set network..."
+        set_network
+        #log "set route"
+        #route_add
+        log "set console ttyS0..."
+        set_console_ttyS0
     fi
 
 fi
