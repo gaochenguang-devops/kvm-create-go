@@ -89,9 +89,9 @@ const X86_tem = `{{if contains .Os "arm"}}
         </disk>
 		{{end}}
         {{range .Ip}}<interface type='bridge'>
-        <source bridge='br{{.Vlan}}'/>
-        <mac address='{{.Mac}}'/>
-        <model type='virtio'/>
+			<source bridge='br{{.Vlan}}'/>
+			<mac address='{{.Mac}}'/>
+			<model type='virtio'/>
         </interface>{{end}}
 	    <serial type='pty'><target port='0'/></serial>
 	    <console type='pty'><target type='serial' port='0'/></console>
@@ -125,19 +125,19 @@ const X86_tem = `{{if contains .Os "arm"}}
 			<driver name='qemu' type='raw'/>
 		</disk>
 		{{if .Data_disk}}
-			<disk type='file' device='disk'>
-				<source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
-				<target dev='vdb'/>
-				<driver name='qemu' type='qcow2' cache='none'/>
-			</disk>
+		<disk type='file' device='disk'>
+			<source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
+			<target dev='vdb'/>
+			<driver name='qemu' type='qcow2' cache='none'/>
+		</disk>
 		{{end}}
 		<controller type='scsi' index='0' model='virtio-scsi'>
 			<address type='pci' domain='0x0000' bus='0x00' slot='0x09' function='0x0'/>
 		</controller>
 		{{range .Ip}}<interface type='bridge'>
-		<source bridge='br{{.Vlan}}'/>
-		<mac address='{{.Mac}}'/>
-		<model type='virtio'/>
+			<source bridge='br{{.Vlan}}'/>
+			<mac address='{{.Mac}}'/>
+			<model type='virtio'/>
 		</interface>{{end}}
 		<graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
 		<input type='tablet' bus='usb'/>

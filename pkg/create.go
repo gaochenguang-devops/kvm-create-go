@@ -192,7 +192,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 			return
 		}
 		// 将内容转换为字符串并替换 hostname 的值
-		newContent := strings.Replace(string(content), "Hostname", vm.Hostname, 1)
+		newContent := strings.Replace(string(content), "Hostname", vm.Hostname, -1)
 		//创建网桥等配置
 		CreateBrAndnet(ssh_client, net.IP(host), vm)
 		IsFileExistCreate(ssh_client, remote_vm_deploy_init_sh, string(newContent))
