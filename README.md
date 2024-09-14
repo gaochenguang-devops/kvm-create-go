@@ -10,7 +10,7 @@ v1.5.4 新增本地创建和删除，用于无法ssh的场景
 
 v1.5.5 修改init.sh，新增默认网关注释
 
-v1.5.6 更新init.sh，新增数据盘挂载，仅支持ecs/ecso，其他项目请注释相应脚本内容
+v1.5.7 更新init.sh，新增数据盘挂载，仅支持ecs/ecso，其他项目请注释相应脚本内容
 
 
 
@@ -113,7 +113,7 @@ Global Flags:
 
 [root@xxxxxxxxxx kvm-create-go_1.4.1_linux_x86_64]# kvm-create-go install -y -p "xxxxx" -f5
 time="2024-07-18 17:33:29" level=info msg="SSH 连接建立完成" line="utils/sshsftp.go:42"
-time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"
+time="2024-07-18 17:33:29" level=info msg="物理机: 192.168.10.202`````````开始安装虚拟化环境···········" line="utils/install.go:15"  
 time="2024-07-18 17:33:30" level=info msg="物理机: 192.168.10.202`````````KVM安装完成···········" line="utils/install.go:28"
 
 ```
