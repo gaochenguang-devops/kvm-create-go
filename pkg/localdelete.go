@@ -79,6 +79,7 @@ func deleteAndDis(host string, path string, vm variable.Vm) error {
 			ExecCmdLocally(rm_vm)
 			logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 删除完成", host, vm.Hostname, vm.Ip[0].Mip)
 		} else if RemoveNewLine(info) != "1" {
+			LocalIsDirExistsCreate(variable.Remote_vm_backup_dir)
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
 			rm_vm := fmt.Sprintf("sudo /usr/bin/mv %s %s%s-%s", path, variable.Remote_vm_backup_dir, vm.Hostname, GetTimestamp())
 			ExecCmdLocally(rm_vm)
