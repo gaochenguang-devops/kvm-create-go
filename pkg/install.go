@@ -27,12 +27,14 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 			//获取当前系统架构
 			os_cmd := "sudo uname  -m"
 			os, _, _ := ExecCmdBySSH(ssh_client, net.IP(host), os_cmd)
-			install := "sudo  yum install -y qemu* libvirt* --exclude libvirt-lock-sanlock  net-tools genisoimage virt-viewer libvirt libvirt-client"
+			x86_install := "sudo  yum install -y qemu* libvirt*  --exclude libvirt-lock-sanlock  net-tools genisoimage virt-viewer libvirt libvirt-client"
+			arm_install := "sudo  yum install -y qemu* libvirt* libibverbs --exclude libvirt-lock-sanlock  net-tools genisoimage virt-viewer libvirt libvirt-client"
 			start := "sudo systemctl enable libvirtd --now"
 			x86_tool := "sudo rpm -q bridge-utils || sudo rpm -ivh /tmp/bridge-utils-1.7-1.oe1.x86_64.rpm &&sudo  rpm -q vconfig ||sudo  rpm -ivh  /tmp/vconfig-1.9-26.oe1.x86_64.rpm"
 			arm_tool := "sudo rpm -q bridge-utils || sudo rpm -ivh /tmp/bridge-utils-1.7-1.oe1.aarch64.rpm &&sudo  rpm -q vconfig ||sudo  rpm -ivh  /tmp/vconfig-1.9-26.oe1.aarch64.rpm"
-			x86_commands := []string{install, start, x86_tool}
-			arm_commands := []string{install, start, arm_tool}
+			arm_qemu := "sudo tar -I zstd -xvf /tmp/edk2-armvirt-202208-1-any.pkg.tar.zst  -C /tmp/; sudo cp -ar /tmp/usr/share/* /usr/share/;sudo cp -a /tmp/qemu.conf /etc/libvirt/qemu.conf"
+			x86_commands := []string{x86_install, start, x86_tool}
+			arm_commands := []string{arm_install, start, arm_tool, arm_qemu}
 			logger.Log.Info("安装过程较慢，请耐心等待~~~")
 			switch RemoveNewLine(os) {
 			case "x86_64":

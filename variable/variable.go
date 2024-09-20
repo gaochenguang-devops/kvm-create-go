@@ -60,14 +60,7 @@ const X86_tem = `{{if contains .Os "arm"}}
 		<loader readonly='yes' type='pflash'>/usr/share/edk2-armvirt/aarch64/QEMU_CODE.fd</loader>
         <boot dev='hd'/>
     </os>
-    <features>
-        <acpi/>
-    </features>
     <cpu mode='host-passthrough' check='none'/>
-    <clock offset='utc'/>
-    <on_poweroff>destroy</on_poweroff>
-    <on_reboot>restart</on_reboot>
-    <on_crash>destroy</on_crash>
     <devices>
         <emulator>/usr/libexec/qemu-kvm</emulator>
         <disk type='file' device='disk'>
@@ -100,7 +93,17 @@ const X86_tem = `{{if contains .Os "arm"}}
         <input type='tablet' bus='usb'/>
 		<input type='keyboard' bus='usb'/>
         <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
+        <serial type='pty'>
+            <target port='0'/>
+        </serial>
+        <console type='pty'>
+            <target type='serial' port='0'/>
+        </console>
     </devices>
+    <features>
+        <acpi/>
+    </features>
+    <clock offset='localtime'/>
 </domain>
  {{else}}
 	<domain type='kvm'>
