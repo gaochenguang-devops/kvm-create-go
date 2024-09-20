@@ -118,7 +118,7 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 			fmt.Println(value)
 			cmd_br := "sudo /usr/sbin/brctl addbr br" + value.Vlan
 			cmd_br_up := "sudo /usr/sbin/ip link set br" + value.Vlan + " up"
-			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + "." + value.Vlan
+			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + " " + value.Vlan
 			cmd_bond_up := "sudo /usr/sbin/ip link set " + value.Net + "." + value.Vlan + " up"
 			cmd_add_br_bond := "sudo /usr/sbin/brctl addif br" + value.Vlan + " " + value.Net + "." + value.Vlan
 			commands := []string{cmd_br, cmd_br_up, cmd_bond, cmd_bond_up, cmd_add_br_bond}
