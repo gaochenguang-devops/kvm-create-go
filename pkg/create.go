@@ -2,7 +2,6 @@ package utils
 
 import (
 	"fmt"
-	"log"
 	"net"
 	"os"
 	"strconv"
@@ -18,6 +17,7 @@ import (
 func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) error {
 	info, err := TransferToIPList(runFlags.Hosts)
 	if err != nil {
+		logger.Log.Error("请检查输入ip")
 		logger.Log.Panic(err)
 	}
 	normal, abor := ValidateIPStr(info)
@@ -132,7 +132,7 @@ func CreateBrAndnet(sshclient *ssh.Client, host net.IP, vm variable.Vm) {
 		}
 		err = IsFileOrDirExist(sshclient, bond)
 		if err != nil {
-			TemplateNetCreate(sshclient, "net", variable.Pm_br_net_tem, value, bond)
+			TemplateNetCreate(sshclient, "net", variable.Pm_bond_net_tem, value, bond)
 		}
 
 	}
@@ -150,7 +150,7 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 		return "", err
 	}
 	if dstsize <= src_size {
-		msg := fmt.Sprintf("系统盘大小大于预期或相等，无需处理 大小：%d", dstsize)
+		msg := fmt.Sprintf("%s,系统盘大小大于预期或相等，无需处理 大小：%d", host.String(), dstsize)
 		return msg, nil
 	} else if dstsize > src_size {
 		diffsize := dstsize - src_size
@@ -189,7 +189,6 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 		content, err := os.ReadFile("init/init.sh")
 		if err != nil {
 			logger.Log.Error(err)
-			return
 		}
 		// 将内容转换为字符串并替换 hostname 的值
 		newContent := strings.Replace(string(content), "Hostname", vm.Hostname, -1)
@@ -205,7 +204,8 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 			logger.Log.Infof("%s,虚拟机镜像传输中，较慢，请耐心等待···", Os)
 			err = Copy(ssh_client, net.ParseIP(host), Os, variable.Remote_vm_cache_dir+Os)
 			if err != nil {
-				log.Panic(err)
+				logger.Log.Error("镜像传输失败！")
+				logger.Log.Panic(err)
 			}
 		}
 		remote_vm_sys_disk := remote_vm_dir + "/sys_disk"
@@ -215,7 +215,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 			_, _, _ = ExecCmdBySSH(ssh_client, net.ParseIP(host), cmd)
 			SysdiskExtend(ssh_client, net.IP(host), vm.Os_disk, remote_vm_sys_disk)
 		} else {
-			logger.Log.Infof("系统盘：%s 已存在", remote_vm_sys_disk)
+			logger.Log.Warnf("%s,系统盘：%s 已存在", host, remote_vm_sys_disk)
 		}
 		//创建数据盘
 		remote_vm_data_disk := remote_vm_dir + "/data_disk"
@@ -229,7 +229,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 					logger.Log.Error(err)
 				}
 			} else {
-				logger.Log.Infof("%s: 已存在", remote_vm_sys_disk)
+				logger.Log.Infof("%s: 已存在", remote_vm_data_disk)
 			}
 		} else {
 			logger.Log.Debugf("%s: 无需数据盘", vm.Hostname)

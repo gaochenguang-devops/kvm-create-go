@@ -12,6 +12,7 @@ import (
 func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, commond *variable.Commands) {
 	info, err := TransferToIPList(shellFlags.Hosts)
 	if err != nil {
+		logger.Log.Error("请检查输入ip")
 		logger.Log.Panic(err)
 	}
 	normal, abor := ValidateIPStr(info)
@@ -25,7 +26,6 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 	var chData = make(chan int, limitMaxNum)
 	var jobGroup sync.WaitGroup
 	for _, host := range hosts {
-
 		if _, ok := pms[host]; ok {
 			chData <- 1
 			jobGroup.Add(1)

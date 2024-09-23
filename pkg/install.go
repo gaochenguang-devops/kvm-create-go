@@ -23,12 +23,12 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 			ssftp_client := Getsftpclient(ssh_client)
 			defer ssftp_client.Close()
 			logger.Log.Infof("物理机: %s 开始安装虚拟化环境", host)
-			Copy(ssh_client, net.IP(host), "files", "/tmp")
+			Copy(ssh_client, net.ParseIP(host), "files", "/tmp")
 			//获取当前系统架构
 			os_cmd := "sudo uname  -m"
 			os, _, _ := ExecCmdBySSH(ssh_client, net.IP(host), os_cmd)
-			x86_install := "sudo  yum install -y qemu* libvirt*  --exclude libvirt-lock-sanlock  net-tools genisoimage virt-viewer libvirt libvirt-client"
-			arm_install := "sudo  yum install -y qemu* libvirt* libibverbs --exclude libvirt-lock-sanlock  net-tools genisoimage virt-viewer libvirt libvirt-client"
+			x86_install := "yum install -y net-tools genisoimage qemu libvirt libvirt-client bridge-utils rsync"
+			arm_install := "yum install -y net-tools genisoimage qemu libvirt libvirt-client bridge-utils rsync"
 			arm_qemu := "sudo tar -I zstd -xvf /tmp/edk2-armvirt-202208-1-any.pkg.tar.zst  -C /tmp/; sudo cp -ar /tmp/usr/share/* /usr/share/;sudo cp -a /tmp/qemu.conf /etc/libvirt/qemu.conf"
 
 			start := "sudo systemctl enable libvirtd --now"

@@ -44,6 +44,7 @@ func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 					}
 				} else { // 如果出现错误则记录错误或跳过处理（根据实际需求处理错误）
 					// 记录错误或跳过该行处理（可选）
+					logger.Log.Error("请检查excel配置")
 					logger.Log.Fatal(err)
 				}
 			}

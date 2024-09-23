@@ -80,7 +80,7 @@ func createBrAndnet(vm variable.Vm) {
 		}
 		_, err = FileOrDirExists(bond)
 		if err != nil {
-			LocalTemplateNetCreate("net", variable.Pm_br_net_tem, value, bond)
+			LocalTemplateNetCreate("net", variable.Pm_bond_net_tem, value, bond)
 		}
 
 	}
@@ -98,7 +98,7 @@ func sysdiskExtend(host net.IP, dstsize int, dstfile string) (string, error) {
 		return "", err
 	}
 	if dstsize <= src_size {
-		msg := fmt.Sprintf("系统盘大小大于预期或相等，无需处理 大小：%d", dstsize)
+		msg := fmt.Sprintf("%s 系统盘大小大于预期或相等，无需处理 大小：%d", host.String(), dstsize)
 		return msg, nil
 	} else if dstsize > src_size {
 		diffsize := dstsize - src_size
