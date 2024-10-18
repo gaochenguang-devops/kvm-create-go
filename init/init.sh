@@ -247,8 +247,8 @@ else
         set_network
         #log "set route"
         #route_add
-        log "start mount"
-        init_mount
+        #log "start mount"
+        #init_mount
         log "set console ttyS0..."
         set_console_ttyS0
     fi

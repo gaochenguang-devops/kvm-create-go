@@ -35,7 +35,7 @@ func publicKeyAuthFunc(kPath string) ssh.AuthMethod {
 }
 
 // 获取ssh连接
-func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth bool) *ssh.Client {
+func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth bool) (*ssh.Client, string, error) {
 	con := &ssh.ClientConfig{
 		Timeout: time.Second,
 		User:    user,
@@ -50,6 +50,7 @@ func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth 
 	sshKeyPath := "/root/.ssh/id_rsa"
 	if err != nil {
 		logger.Log.Errorf("获取家目录失败,%s", err)
+		return nil, fmt.Sprintf("获取家目录失败,%s", err), err
 	}
 	switch runtime.GOOS {
 	case "windows":
@@ -58,6 +59,7 @@ func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth 
 		sshKeyPath = fmt.Sprintf("%s/.ssh/id_rsa", homeDir)
 	default:
 		logger.Log.Errorf("未知系统: %s", runtime.GOOS)
+		return nil, fmt.Sprintf("未知系统: %s", runtime.GOOS), err
 	}
 
 	addr := fmt.Sprintf("%s:%d", host, port)
@@ -68,12 +70,13 @@ func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth 
 	}
 	sshClient, err := ssh.Dial("tcp", addr, con)
 	if err != nil {
-		logger.Log.Errorf("主机: %s ssh连接建立失败,请检查端口或者密码", host)
-		logger.Log.Panic(err)
+		// logger.Log.Errorf("主机: %s ssh连接建立失败,请检查端口或者密码", host)
+		return sshClient, fmt.Sprintf("主机: %s ssh连接建立失败,请检查端口或者密码", host), err
+
 	} else {
 		logger.Log.Infof("主机: %s 连接建立完成", host)
 	}
-	return sshClient
+	return sshClient, "", err
 }
 
 // 获取sftp连接

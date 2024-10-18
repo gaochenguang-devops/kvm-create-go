@@ -180,6 +180,13 @@ const Remote_vm_backup_dir = "/apps/vmimages/backup/"
 var OsMap map[string]string
 var Init_sh string
 
+type Infoall struct {
+	Sucess []string
+	Failed []string
+}
+
+var Info Infoall
+
 func init() {
 
 	// 创建一个空的map来存储文件路径

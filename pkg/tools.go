@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 	"vm/logger"
+	"vm/variable"
 
 	"golang.org/x/crypto/ssh"
 )
@@ -76,6 +77,7 @@ func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stder
 	session.Stdout = &stdoutBuf
 	session.Stderr = &stderrBuf
 	if err != nil {
+
 		logger.Log.Info("ssh会话创建失败:", err.Error())
 		return "", "ssh会话创建失败", err
 	}
@@ -83,13 +85,14 @@ func ExecCmdBySSH(sshClient *ssh.Client, host net.IP, cmd string) (stdout, stder
 
 	err = session.Run(cmd)
 	if err != nil {
-		logger.Log.Printf("Execute cmd[%v] failed: %v\n", cmd, err)
-		return "", "命令执行失败", err
+		stderr = strings.TrimSpace(stderrBuf.String())
+		logger.Log.Errorf("Execute cmd[%v] failed: %v\n", cmd, stderr)
+		return "", stderr, err
 	} else {
 		logger.Log.Debugf("%s 执行成功", cmd)
 
 	}
-	return stdoutBuf.String(), "", err
+	return stdoutBuf.String(), stderrBuf.String(), err
 }
 
 // 本地执行shell命令
@@ -101,7 +104,8 @@ func ExecCmdLocally(cmd string) (stdout string, stderr string, err error) {
 	cmds.Stderr = &stderrBuf
 	err = cmds.Run() // 执行命令
 	if err != nil {
-		return "", "命令执行失败", err
+		stderr = stderrBuf.String()
+		return "", stderr, err
 	}
 	logger.Log.Debugf("本地命令[%s]执行成功", cmd)             // 可选，仅在调试时使用
 	return stdoutBuf.String(), stderrBuf.String(), nil // 返回标准输出和错误输出
@@ -236,12 +240,6 @@ func FileOrDirExists(path string) (bool, error) {
 		return true, nil
 	}
 
-	// 如果路径不存在，或者是一个无法访问的路径（如权限问题），则返回错误
-	if os.IsNotExist(err) {
-		// 对于特定错误码IsExist和返回其他非文件类型，都需要针对需求来判断是否是应该直接视为false。此例子假定我们要让这两种情况为false。
-		return false, nil // 假设路径不存在为false，并返回nil错误
-	}
-
 	// 其他错误情况（如权限问题）返回具体的错误信息
 	return false, err // 如果其他错误，则认为不存在并返回具体错误信息
 }
@@ -349,6 +347,26 @@ func CleanField(str string) string {
 // 获取时间戳
 func GetTimestamp() string {
 	now := time.Now()
-	formatted := now.Format("2006-01-02-15:04:05")
+	formatted := now.Format("2006-01-02-15-04-05")
 	return formatted
+}
+
+// WriteInfoallToGobFile 将 Infoall 结构体写入到指定的 gob 文件中
+func WriteInfoallToFile(info variable.Infoall, filePath string) error {
+	successStr := fmt.Sprintf("Success:\n%v\n", info.Sucess)
+	failedStr := fmt.Sprintf("Failed:\n%v\n", info.Failed)
+	content := successStr + failedStr
+
+	file, err := os.Create(filePath)
+	if err != nil {
+		logger.Log.Error(err)
+		return err
+	}
+	defer file.Close()
+
+	_, err = file.WriteString(content)
+	if err != nil {
+		logger.Log.Error(err)
+	}
+	return nil
 }

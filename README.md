@@ -12,6 +12,12 @@ v1.5.5 修改init.sh，新增默认网关注释
 
 v1.5.7 更新init.sh，新增数据盘挂载，仅支持ecs/ecso，其他项目请注释相应脚本内容
 
+v1.5.10 更新template以及修复宿主机网卡配置bug
+
+v1.5.11 更新虚机系统盘、数据盘、初始化脚本的命名规范
+
+v1.5.12 新增部署以及删除日志
+
 
 
 ### 1 脚本目录
@@ -52,7 +58,7 @@ bclinux_hg_ldk_qcow2=bclinux7.6LDK_ForHygon-200G.qcow2
 windows_server_qcow2=Windows-Server-2016-standard-zh_CN-NoKMS-Pagingfile-8G-virto-scsi-20190917-new.qcow2
 bclinux8_qcow2=bclinux8-2-500G.qcow2
 bclinux_euler21_qcow2=bclinux-for-euler_x86_500g-20240119.qcow2
-bclinux_euler21_arm_qcow2=bclinux-euler-21.10-arm64-kvm-20240119.qcow2
+bclinux_euler21_arm_qcow2=bclinux-for-Euler-21.10-500G.arm64.qcow2
 
 ```
 

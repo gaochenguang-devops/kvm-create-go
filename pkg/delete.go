@@ -11,7 +11,7 @@ import (
 )
 
 // 指定host删除
-func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
+func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
 	info, err := TransferToIPList(delFlags.Hosts)
 	if err != nil {
 		logger.Log.Panic(err)
@@ -27,35 +27,56 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 		if _, ok := pms[host]; ok {
 			vms := pms[host]
 			//创建ssh连接
-			ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
+			ssh_client, msg, err := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
+			if err != nil {
+				logger.Log.Errorf(msg)
+				variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
+				return err
+			}
 			defer func() {
-				logger.Log.Infof("主机: %s 连接关闭", host)
 				ssh_client.Close()
 			}()
 			for _, vm := range vms {
 				if vm.Hostname != "" {
 					//虚机数据目录
 					remote_vm_dir := "/apps/vmimages/" + vm.Hostname
-					//虚机yaml文件
-					remote_vm_deploy := remote_vm_dir + "/" + "deployment.yaml"
 					//清除逻辑
 					logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 开始 删除！！!", host, vm.Hostname, vm.Ip[0].Mip)
-					DeleteAndDis(ssh_client, host, remote_vm_dir, remote_vm_deploy, vm)
+					msg, err := DeleteAndDis(ssh_client, host, remote_vm_dir, vm)
+					if err != nil {
+						logger.Log.Warnf(msg)
+						variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("主机:%s,删除：%s 失败，原因:%s \n", host, vm.Hostname, msg))
+					} else {
+						variable.Info.Sucess = append(variable.Info.Sucess, msg+"\n")
+					}
 				}
 			}
+			logger.Log.Info(variable.Info)
+			WriteInfoallToFile(variable.Info, "Delete"+GetTimestamp()+".txt")
+			logger.Log.Info("完成 ")
 		} else {
 			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中,无法删除, ", host)
 		}
 	}
+	return nil
 }
 
 // 循环创建虚拟机或删除
-func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
+func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
+	var ips []string
+	for ipn := range pms {
+		ips = append(ips, ipn)
+	}
+	logger.Log.Info(fmt.Sprintf("本次删除共 %d 台虚拟化宿主机,主机ip: %s", len(pms), ips))
 	for host, vms := range pms {
 		//创建ssh连接
-		ssh_client := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
+		ssh_client, msg, err := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
+		if err != nil {
+			logger.Log.Errorf(msg)
+			variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
+			return err
+		}
 		defer func() {
-			logger.Log.Infof("主机: %s 连接关闭", host)
 			ssh_client.Close()
 		}()
 		IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
@@ -64,25 +85,32 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) {
 			if vm.Hostname != "" {
 				//虚机数据目录
 				remote_vm_dir := "/apps/vmimages/" + vm.Hostname
-				//虚机yaml文件
-				remote_vm_deploy := remote_vm_dir + "/" + "deployment.yaml"
 				//清除逻辑
 				logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 开始删除！！!", host, vm.Hostname, vm.Ip[0].Mip)
-				DeleteAndDis(ssh_client, host, remote_vm_dir, remote_vm_deploy, vm)
+				msg, err := DeleteAndDis(ssh_client, host, remote_vm_dir, vm)
+				if err != nil {
+					logger.Log.Warnf(msg)
+					variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("主机:%s,删除：%s 失败，原因:%s \n", host, vm.Hostname, msg))
+				} else {
+					variable.Info.Sucess = append(variable.Info.Sucess, msg+"\n")
+				}
 			}
 
 		}
+		logger.Log.Info(variable.Info)
+		WriteInfoallToFile(variable.Info, "AllDelete-"+GetTimestamp()+".txt")
+		logger.Log.Info("完成 ")
 	}
+	return nil
 }
 
 // 虚机删除
-func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) error {
+func DeleteAndDis(sshClient *ssh.Client, host string, path string, vm variable.Vm) (string, error) {
 	cmd := fmt.Sprintf("sudo /usr/bin/virsh list --all  |grep -w   %s  | wc -l", vm.Hostname)
 	info, _, _ := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 	err := IsFileOrDirExist(sshClient, path)
 	if err != nil {
-		logger.Log.Warnf("虚拟机目录：%s, 不存在，无法清除", path)
-		return err
+		return fmt.Sprintf("虚拟机目录：%s, 不存在，无法清除", path), err
 	} else {
 		if RemoveNewLine(info) == "1" {
 			//获取当前系统架构
@@ -97,34 +125,36 @@ func DeleteAndDis(sshClient *ssh.Client, host string, path string, depath string
 			switch RemoveNewLine(os) {
 			case "x86_64":
 				for _, cmd := range x86_commands {
-					_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
+					_, msg, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 					if err != nil {
-						logger.Log.Error(err)
+						logger.Log.Error(msg)
 					}
 				}
 			case "aarch64":
 				for _, cmd := range arm_commands {
-					_, _, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
+					_, msg, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 					if err != nil {
-						logger.Log.Error(err)
+						logger.Log.Error(msg)
 					}
 				}
 			default:
-				logger.Log.Error("Unsupported system architecture")
+				return "不支持的系统架构", err
 			}
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
 			IsDirExistCreate(sshClient, variable.Remote_vm_backup_dir)
 			rm_vm := fmt.Sprintf("sudo /usr/bin/mv %s %s%s-%s", path, variable.Remote_vm_backup_dir, vm.Hostname, GetTimestamp())
 			// rm_vm := "sudo /usr/bin/mv " + path + " " + variable.Remote_vm_backup_dir + vm.Hostname + "-" + GetTimestamp()
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
-			logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 删除完成", host, vm.Hostname, vm.Ip[0].Mip)
+			// logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 删除完成", host, vm.Hostname, vm.Ip[0].Mip)
+			return fmt.Sprintf("宿主机IP: %s 虚拟机： %s 管理网ip: %s 删除完成", host, vm.Hostname, vm.Ip[0].Mip), nil
 		} else if RemoveNewLine(info) != "1" {
 			IsDirExistCreate(sshClient, variable.Remote_vm_backup_dir)
 			// rm_vm := "sudo /usr/bin/rm -rf " + path
 			rm_vm := fmt.Sprintf("sudo /usr/bin/mv %s %s%s-%s", path, variable.Remote_vm_backup_dir, vm.Hostname, GetTimestamp())
 			ExecCmdBySSH(sshClient, net.ParseIP(host), rm_vm)
-			logger.Log.Warnf("虚拟机：%s 不存在，目录：%s 存在，并且已经清理 ", vm.Hostname, path)
+			// logger.Log.Warnf("虚拟机：%s 不存在，目录：%s 存在，并且已经清理 ", vm.Hostname, path)
+			return fmt.Sprintf("虚拟机：%s 不存在，目录：%s 存在，并且已经清理\n", vm.Hostname, path), err
 		}
 	}
-	return nil
+	return "", nil
 }

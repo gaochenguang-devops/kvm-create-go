@@ -16,7 +16,10 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 		jobGroup.Add(1)
 		go func(host string) {
 			//创建ssh连接
-			ssh_client := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password, installflags.Sf)
+			ssh_client, msg, err := GetSSHConect(net.ParseIP(host), installflags.User, installflags.Port, installflags.Password, installflags.Sf)
+			if err != nil {
+				logger.Log.Errorf(msg)
+			}
 			defer func() {
 				ssh_client.Close()
 			}()
@@ -40,9 +43,9 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 			switch RemoveNewLine(os) {
 			case "x86_64":
 				for _, cmd := range x86_commands {
-					_, _, err := ExecCmdBySSH(ssh_client, net.IP(host), cmd)
+					_, msg, err := ExecCmdBySSH(ssh_client, net.IP(host), cmd)
 					if err != nil {
-						logger.Log.Error(err)
+						logger.Log.Error(msg)
 					}
 				}
 				<-chData
@@ -50,9 +53,9 @@ func InstallPackage(pms map[string][]variable.Vm, installflags *variable.Flags) 
 				logger.Log.Infof("物理机: %s 虚拟化环境安装完成", host)
 			case "aarch64":
 				for _, cmd := range arm_commands {
-					_, _, err := ExecCmdBySSH(ssh_client, net.IP(host), cmd)
+					_, msg, err := ExecCmdBySSH(ssh_client, net.IP(host), cmd)
 					if err != nil {
-						logger.Log.Error(err)
+						logger.Log.Error(msg)
 					}
 				}
 				<-chData
