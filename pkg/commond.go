@@ -12,7 +12,7 @@ import (
 func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, commond *variable.Commands) {
 	info, err := TransferToIPList(shellFlags.Hosts)
 	if err != nil {
-		logger.Log.Error("请检查输入ip")
+		logger.Log.Error("请检查输入ip规范")
 		logger.Log.Panic(err)
 	}
 	normal, abor := ValidateIPStr(info)
@@ -35,6 +35,7 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 				defer ssh_client.Close()
 				info, _, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
 				fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
+				logger.Log.Debugf(fmt.Sprintf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info))
 				<-chData
 				defer jobGroup.Done()
 			}(host)

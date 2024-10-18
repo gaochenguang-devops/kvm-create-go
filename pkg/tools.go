@@ -50,13 +50,13 @@ func FileMD5(path string) (string, error) {
 }
 
 // 获取本机文件md5
-func localMd5Sum(localPath string) string {
+func localMd5Sum(localPath string) (string, error) {
 	md5, err := FileMD5(localPath)
 	if err != nil {
 		logger.Log.Errorf("failed to get file md5: %v", err)
-		return ""
+		return "", err
 	}
-	return RemoveNewLine(md5)
+	return RemoveNewLine(md5), nil
 }
 
 // 获取远端文件md5

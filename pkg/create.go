@@ -171,10 +171,10 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 	remote_vm_dir := "/apps/vmimages/" + vm.Hostname
 	remote_vm_deploy_init := remote_vm_dir + "/" + "init/"
 	//虚机yaml文件
-	remote_vm_deploy := remote_vm_dir + "/" + "deployment.yaml"
+	remote_vm_deploy := remote_vm_dir + "/" + "deployment.0"
 	remote_vm_net := remote_vm_deploy_init + "/" + "context.txt"
 	remote_vm_deploy_init_sh := remote_vm_deploy_init + "init.sh"
-	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/init.iso"
+	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/DISK.1"
 
 	judge := "sudo /usr/bin/virsh list --all |grep -w " + vm.Hostname + " | wc -l"
 	info, _, _ := ExecCmdBySSH(ssh_client, net.IP(host), judge)
@@ -208,7 +208,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 				logger.Log.Panic(err)
 			}
 		}
-		remote_vm_sys_disk := remote_vm_dir + "/sys_disk"
+		remote_vm_sys_disk := remote_vm_dir + "/DISK.0"
 		err = IsFileOrDirExist(ssh_client, remote_vm_sys_disk)
 		if err != nil {
 			cmd := "sudo /usr/bin/cp -a " + variable.Remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
@@ -218,7 +218,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) {
 			logger.Log.Warnf("%s,系统盘：%s 已存在", host, remote_vm_sys_disk)
 		}
 		//创建数据盘
-		remote_vm_data_disk := remote_vm_dir + "/data_disk"
+		remote_vm_data_disk := remote_vm_dir + "/DISK.2"
 		data_disk_size := strconv.Itoa(vm.Data_disk) + "G"
 		if vm.Data_disk > 0 {
 			err = IsFileOrDirExist(ssh_client, remote_vm_data_disk)

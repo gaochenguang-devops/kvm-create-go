@@ -18,10 +18,10 @@ func DelCmd() *cobra.Command {
 	var delCmd = &cobra.Command{
 		Use:   "delete",
 		Short: "删除kvm虚拟机",
-		Long:  `通过excel和脚本，实现批量kvm虚拟机删除.`,
+		Long:  `通过excel和脚本,实现批量kvm虚拟机删除.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误，命令示例：kvm-create-go delete  -y ")
+				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go delete  -y ")
 			}
 			return delWithArgs(&delFlags)
 		},

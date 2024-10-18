@@ -64,19 +64,19 @@ const X86_tem = `{{if contains .Os "arm"}}
     <devices>
         <emulator>/usr/libexec/qemu-kvm</emulator>
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/sys_disk'/>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
             <target dev='sda' bus='scsi'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
         <disk type='file' device='cdrom'>
-            <source file='/apps/vmimages/{{.Hostname}}/init.iso'/>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
             <target dev='hdc' bus='scsi'/>
             <readonly/>
             <driver name='qemu' type='raw'/>
         </disk>
 		{{if .Data_disk}}
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
             <target dev='sdb' bus='scsi'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
@@ -111,19 +111,19 @@ const X86_tem = `{{if contains .Os "arm"}}
 	<devices>
 		<emulator>/usr/libexec/qemu-kvm</emulator>
 		<disk type='file' device='disk'>
-			<source file='/apps/vmimages/{{.Hostname}}/sys_disk'/>
+			<source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
 			<target dev='vda'/>
 			<driver name='qemu' type='qcow2' cache='none'/>
 		</disk>
 		<disk type='file' device='cdrom'>
-			<source file='/apps/vmimages/{{.Hostname}}/init.iso'/>
+			<source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
 			<target dev='hdc'/>
 			<readonly/>
 			<driver name='qemu' type='raw'/>
 		</disk>
 		{{if .Data_disk}}
 		<disk type='file' device='disk'>
-			<source file='/apps/vmimages/{{.Hostname}}/data_disk'/>
+			<source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
 			<target dev='vdb'/>
 			<driver name='qemu' type='qcow2' cache='none'/>
 		</disk>
@@ -134,7 +134,7 @@ const X86_tem = `{{if contains .Os "arm"}}
 		{{range .Ip}}<interface type='bridge'>
 			<source bridge='br{{.Vlan}}'/>
 			<mac address='{{.Mac}}'/>
-			<model type='virtio'/>
+         	<model type='virtio'/>
 		</interface>{{end}}
 		<graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
 		<input type='tablet' bus='usb'/>
@@ -188,7 +188,6 @@ func init() {
 	file, err := os.Open("init/map.txt")
 	if err != nil {
 		fmt.Println("无法打开文件:", err)
-		return
 	}
 	defer file.Close()
 	// 创建一个扫描器来读取文件内容

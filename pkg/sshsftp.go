@@ -123,7 +123,10 @@ func CopyLocalFileToRemote(sshclient *ssh.Client, host net.IP, localPath, remote
 	var (
 		srcMd5, dstMd5 string
 	)
-	srcMd5 = localMd5Sum(localPath)
+	srcMd5, err := localMd5Sum(localPath)
+	if err != nil {
+		logger.Log.Error(err)
+	}
 	sftpclient := Getsftpclient(sshclient)
 	defer sftpclient.Close()
 	if _, err := sftpclient.Stat(remotePath); err != nil {
