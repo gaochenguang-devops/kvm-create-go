@@ -200,10 +200,10 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 func DefineAndStart(sshClient *ssh.Client, host string, path string, depath string, vm variable.Vm) (string, error) {
 	chown_qemu := fmt.Sprintf("sudo chown qemu.qemu -R %s", path)
 	define := fmt.Sprintf("sudo /usr/bin/virsh define %s", depath)
-	// start := fmt.Sprintf("sudo /usr/bin/virsh start %s", vm.Hostname)
-	// auto_start := fmt.Sprintf("sudo /usr/bin/virsh autostart %s", vm.Hostname)
+	start := fmt.Sprintf("sudo /usr/bin/virsh start %s", vm.Hostname)
+	auto_start := fmt.Sprintf("sudo /usr/bin/virsh autostart %s", vm.Hostname)
 
-	commands := []string{chown_qemu, define}
+	commands := []string{chown_qemu, define, start, auto_start}
 	for _, cmd := range commands {
 		_, stderr, err := ExecCmdBySSH(sshClient, net.ParseIP(host), cmd)
 		if err != nil {
