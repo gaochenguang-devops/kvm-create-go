@@ -233,15 +233,17 @@ func isValidIP(ip string) bool {
 
 // FileOrDirExists 检查给定的路径是否为一个文件或目录
 func FileOrDirExists(path string) (bool, error) {
-	// 使用os.Stat对给定路径进行测试
+	// 使用os.Stat函数获取文件或目录的信息
+	// 如果路径不存在，os.Stat会返回一个错误
 	_, err := os.Stat(path)
-	if err == nil {
-		// 如果err为nil，说明路径存在
-		return true, nil
+	if err != nil {
+		// 使用os.IsNotExist判断错误是否因为路径不存在
+		if os.IsNotExist(err) {
+			return false, nil // 路径不存在，但这不是一个真正的“错误”，所以返回nil
+		}
+		return false, err // 其他错误，返回给调用者处理
 	}
-
-	// 其他错误情况（如权限问题）返回具体的错误信息
-	return false, err // 如果其他错误，则认为不存在并返回具体错误信息
+	return true, nil // 路径存在，没有错误
 }
 
 // 判断ip段 ip格式
@@ -369,4 +371,50 @@ func WriteInfoallToFile(info variable.Infoall, filePath string) error {
 		logger.Log.Error(err)
 	}
 	return nil
+}
+
+// CheckUniqueOsMirrors 检查每个唯一操作系统的镜像是否存在，并在找到不存在的镜像时退出。
+func CheckUniqueOsMirrors(pms map[string][]variable.Vm, osMap map[string]string) {
+	uniqueOs := make(map[string]struct{})
+
+	// 收集所有唯一的操作系统
+	for _, vms := range pms {
+		for _, vm := range vms {
+			if vm.Os != "" {
+				uniqueOs[vm.Os] = struct{}{}
+			}
+		}
+	}
+
+	var is_ex []bool
+
+	// 检查每个唯一操作系统的镜像文件或目录是否存在
+	for os := range uniqueOs {
+		// 确保OsMap中存在该操作系统对应的镜像路径
+		if path, exists := osMap[os]; exists {
+			exists, err := FileOrDirExists(path)
+			if err != nil {
+				// 这里可以区分错误类型，例如使用os.IsNotExist来判断是否是因为文件不存在
+				logger.Log.Errorf("检查镜像时发生错误:%s (路径:%s)", err, path)
+				is_ex = append(is_ex, false)
+			} else if !exists {
+				logger.Log.Errorf("当前目录镜像:%s 不存在", path)
+				is_ex = append(is_ex, false)
+			} else {
+				logger.Log.Infof("当前目录镜像:%s 存在", path)
+				is_ex = append(is_ex, true)
+			}
+		} else {
+			logger.Log.Errorf("ERROR: 未找到操作系统:%s 对应的镜像路径", os)
+			is_ex = append(is_ex, false)
+		}
+	}
+
+	// 检查is_ex中是否有false，如果有则退出脚本
+	for _, exists := range is_ex {
+		if !exists {
+			logger.Log.Error("镜像检查异常,退出脚本。")
+			os.Exit(1)
+		}
+	}
 }

@@ -36,7 +36,7 @@ func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) erro
 			ssh_client, msg, err := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password, runFlags.Sf)
 			if err != nil {
 				logger.Log.Errorf(msg)
-				variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
+				variable.Info.Failed = append(variable.Info.Failed, msg)
 				return err
 			}
 			defer func() {
@@ -88,7 +88,7 @@ func HostCreateVm(host string, runFlags *variable.Flags, vms []variable.Vm, jobG
 	ssh_client, msg, err := GetSSHConect(net.ParseIP(host), runFlags.User, runFlags.Port, runFlags.Password, runFlags.Sf)
 	if err != nil {
 		logger.Log.Errorf(msg)
-		variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
+		variable.Info.Failed = append(variable.Info.Failed, msg)
 		<-chData
 		defer jobGroup.Done()
 		return err

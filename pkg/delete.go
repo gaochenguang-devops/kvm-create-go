@@ -23,6 +23,7 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) erro
 		logger.Log.Debugf("%s: 校验通过", normal)
 	}
 	hosts := strings.Split(info, ",")
+	logger.Log.Info(fmt.Sprintf("本次删除共 %d 台虚拟化宿主机,主机ip: %s", len(pms), hosts))
 	for _, host := range hosts {
 		if _, ok := pms[host]; ok {
 			vms := pms[host]
@@ -30,8 +31,8 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) erro
 			ssh_client, msg, err := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
 			if err != nil {
 				logger.Log.Errorf(msg)
-				variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
-				return err
+				variable.Info.Failed = append(variable.Info.Failed, msg)
+				continue
 			}
 			defer func() {
 				ssh_client.Close()
@@ -73,8 +74,8 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
 		ssh_client, msg, err := GetSSHConect(net.ParseIP(host), delFlags.User, delFlags.Port, delFlags.Password, delFlags.Sf)
 		if err != nil {
 			logger.Log.Errorf(msg)
-			variable.Info.Failed = append(variable.Info.Failed, fmt.Sprintf("ssh异常:%s\n", host))
-			return err
+			variable.Info.Failed = append(variable.Info.Failed, msg)
+			continue
 		}
 		defer func() {
 			ssh_client.Close()

@@ -39,6 +39,7 @@ func run(localcreateFlags *variable.LocalFlags) error {
 		logger.Log.Error(err)
 		return err
 	}
+	utils.CheckUniqueOsMirrors(pms, variable.OsMap)
 	//指定主机ip参数不为空
 	if len(localcreateFlags.Ip) != 0 {
 		//单台创建

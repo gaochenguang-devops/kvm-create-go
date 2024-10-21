@@ -71,7 +71,7 @@ func GetSSHConect(host net.IP, user string, port int, password string, rsa_auth 
 	sshClient, err := ssh.Dial("tcp", addr, con)
 	if err != nil {
 		// logger.Log.Errorf("主机: %s ssh连接建立失败,请检查端口或者密码", host)
-		return sshClient, fmt.Sprintf("主机: %s ssh连接建立失败,请检查端口或者密码", host), err
+		return sshClient, fmt.Sprintf("主机: %s ssh连接建立失败,请检查端口或者密码\n", host), err
 
 	} else {
 		logger.Log.Infof("主机: %s 连接建立完成", host)

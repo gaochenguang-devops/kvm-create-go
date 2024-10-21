@@ -42,6 +42,7 @@ func delWithArgs(delFlags *variable.Flags) error {
 		logger.Log.Error(err)
 		return err
 	}
+
 	//指定主机ip参数不为空
 	if len(delFlags.Hosts) != 0 {
 		//正常则单台删除
