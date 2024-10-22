@@ -168,7 +168,7 @@ DEVICE=br{{.Vlan}}
 `
 const Pm_bond_net_tem = `VLAN=yes
 BOOTPROTO=static
-DEVICE={{.Net}}{{.Vlan}}
+DEVICE={{.Net}}.{{.Vlan}}
 ONBOOT=yes
 BRIDGE=br{{.Vlan}}
 `
