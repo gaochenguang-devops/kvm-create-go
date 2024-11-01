@@ -108,6 +108,7 @@ const X86_tem = `{{if contains .Os "arm"}}
 		<type arch='x86_64'>hvm</type>
 		<boot dev='hd'/>
 	</os>
+	<cpu mode='host-passthrough' check='none'/>
 	<devices>
 		<emulator>/usr/libexec/qemu-kvm</emulator>
 		<disk type='file' device='disk'>
