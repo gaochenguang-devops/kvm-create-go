@@ -54,3 +54,6 @@ archives:
       - init/*
       - LICENSE
       - parameter.xlsx
+      - log
+      - mac.sh
+      - mac.exe
