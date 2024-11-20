@@ -55,7 +55,7 @@ func VmSingleCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) erro
 			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中,无法创建, ", host)
 		}
 		logger.Log.Info(variable.Info)
-		WriteInfoallToFile(variable.Info, "Create-"+GetTimestamp()+".txt")
+		WriteInfoallToFile(variable.Info, "./log/Create-"+GetTimestamp()+".txt")
 		logger.Log.Info("完成")
 	}
 	return nil
@@ -78,7 +78,7 @@ func VmAllCreate(pms map[string][]variable.Vm, runFlags *variable.Flags) {
 	}
 	jobGroup.Wait()
 	logger.Log.Info(variable.Info)
-	WriteInfoallToFile(variable.Info, "AllCreate-"+GetTimestamp()+".txt")
+	WriteInfoallToFile(variable.Info, "./log/AllCreate-"+GetTimestamp()+".txt")
 	logger.Log.Info("完成")
 }
 

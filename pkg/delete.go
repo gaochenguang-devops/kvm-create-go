@@ -53,7 +53,7 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) erro
 				}
 			}
 			logger.Log.Info(variable.Info)
-			WriteInfoallToFile(variable.Info, "Delete"+GetTimestamp()+".txt")
+			WriteInfoallToFile(variable.Info, "./log/Delete"+GetTimestamp()+".txt")
 			logger.Log.Info("完成 ")
 		} else {
 			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中,无法删除, ", host)
@@ -99,7 +99,7 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
 
 		}
 		logger.Log.Info(variable.Info)
-		WriteInfoallToFile(variable.Info, "AllDelete-"+GetTimestamp()+".txt")
+		WriteInfoallToFile(variable.Info, "./log/AllDelete-"+GetTimestamp()+".txt")
 		logger.Log.Info("完成 ")
 	}
 	return nil
