@@ -150,14 +150,14 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 		GenerateIso(ssh_client, net.ParseIP(host), remote_vm_deploy_iso_init_sh, remote_vm_deploy_init)
 
 		//传输系统盘
-		err = IsFileOrDirExist(ssh_client, variable.Remote_vm_cache_dir+Os)
+		// err = IsFileOrDirExist(ssh_client, variable.Remote_vm_cache_dir+Os)
+		// if err != nil {
+		logger.Log.Infof("%s,虚拟机镜像传输中，较慢，请耐心等待···", Os)
+		err = Copy(ssh_client, net.ParseIP(host), Os, variable.Remote_vm_cache_dir+Os)
 		if err != nil {
-			logger.Log.Infof("%s,虚拟机镜像传输中，较慢，请耐心等待···", Os)
-			err = Copy(ssh_client, net.ParseIP(host), Os, variable.Remote_vm_cache_dir+Os)
-			if err != nil {
-				return "", fmt.Errorf("镜像传输失败:%v", err)
-			}
+			return "", fmt.Errorf("镜像传输失败:%v", err)
 		}
+		// }
 		remote_vm_sys_disk := remote_vm_dir + "/DISK.0"
 		err = IsFileOrDirExist(ssh_client, remote_vm_sys_disk)
 		if err != nil {

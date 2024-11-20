@@ -133,9 +133,11 @@ func CopyLocalFileToRemote(sshclient *ssh.Client, host net.IP, localPath, remote
 	sftpclient := Getsftpclient(sshclient)
 	defer sftpclient.Close()
 	if _, err := sftpclient.Stat(remotePath); err != nil {
+		logger.Log.Warn(err)
 	} else {
 		dstMd5 = remoteMd5Sum(sshclient, host, remotePath)
 		if srcMd5 == dstMd5 {
+			logger.Log.Debugf("remote dst md5: %s , local file md5: %s", dstMd5, srcMd5)
 			logger.Log.Debugf("remote dst %s already exists and is the latest version , skip copying process", remotePath)
 			return nil
 		}
