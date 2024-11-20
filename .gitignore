@@ -1,4 +1,4 @@
 *.txt
 *qcow2
-*log
+*.log
 *.deploy.log
