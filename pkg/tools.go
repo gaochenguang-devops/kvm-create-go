@@ -105,7 +105,7 @@ func ExecCmdLocally(cmd string) (stdout string, stderr string, err error) {
 	err = cmds.Run() // 执行命令
 	if err != nil {
 		stderr = stderrBuf.String()
-		return "", stderr, err
+		return cmd, stderr, err
 	}
 	logger.Log.Debugf("本地命令[%s]执行成功", cmd)             // 可选，仅在调试时使用
 	return stdoutBuf.String(), stderrBuf.String(), nil // 返回标准输出和错误输出

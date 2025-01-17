@@ -61,26 +61,29 @@ func createBrAndnet(vm variable.Vm) {
 		br := "/etc/sysconfig/network-scripts/ifcfg-br" + value.Vlan
 		bond := "/etc/sysconfig/network-scripts/ifcfg-" + value.Net + "." + value.Vlan
 
-		_, err := FileOrDirExists(br)
+		err := LocalIsFileOrDirExists(br)
 		if err != nil {
-			fmt.Println(value)
 			cmd_br := "sudo /usr/sbin/brctl addbr br" + value.Vlan
 			cmd_br_up := "sudo /usr/sbin/ip link set br" + value.Vlan + " up"
-			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + "." + value.Vlan
+			cmd_bond := "sudo /usr/sbin/vconfig add " + value.Net + " " + value.Vlan
 			cmd_bond_up := "sudo /usr/sbin/ip link set " + value.Net + "." + value.Vlan + " up"
 			cmd_add_br_bond := "sudo /usr/sbin/brctl addif br" + value.Vlan + " " + value.Net + "." + value.Vlan
 			commands := []string{cmd_br, cmd_br_up, cmd_bond, cmd_bond_up, cmd_add_br_bond}
 			for _, cmd := range commands {
-				_, _, err := ExecCmdLocally(cmd)
+				cmd, stderr, err := ExecCmdLocally(cmd)
 				if err != nil {
-					logger.Log.Error(err)
+					logger.Log.Error(cmd + stderr)
 				}
 			}
 			LocalTemplateNetCreate("net", variable.Pm_br_net_tem, value, br)
+		} else {
+			logger.Log.Infof("%s: 已存在", br)
 		}
-		_, err = FileOrDirExists(bond)
+		err = LocalIsFileOrDirExists(bond)
 		if err != nil {
 			LocalTemplateNetCreate("net", variable.Pm_bond_net_tem, value, bond)
+		} else {
+			logger.Log.Infof("%s: 已存在", bond)
 		}
 
 	}
@@ -131,7 +134,10 @@ func create(host string, vm variable.Vm) {
 	}
 	if RemoveNewLine(info) != "1" {
 		logger.Log.Infof("宿主机IP: %s 虚拟机： %s 管理网ip: %s 开始创建", host, vm.Hostname, vm.Ip[0].Mip)
+		//都创建/apps/vmimages/.cache目录
+		LocalIsDirExistsCreate(variable.Remote_vm_cache_dir)
 		//创建逻辑
+		logger.Log.Debugf("虚拟机： %s 目录：%s 开始创建", vm.Hostname, remote_vm_dir)
 		LocalIsDirExistsCreate(remote_vm_dir)
 		LocalIsDirExistsCreate(remote_vm_deploy_init)
 		LocalTemplateCreateByFunc("info", variable.X86_tem, vm, remote_vm_deploy)
@@ -145,6 +151,7 @@ func create(host string, vm variable.Vm) {
 		// 将内容转换为字符串并替换 hostname 的值
 		newContent := strings.Replace(string(content), "Hostname", vm.Hostname, -1)
 		//创建网桥等配置
+		logger.Log.Debugf("虚拟机： %s 网络开始创建", vm.Hostname)
 		createBrAndnet(vm)
 		LocalIsFileExistCreate(remote_vm_deploy_init_sh, string(newContent))
 		//将初始化脚本以及虚机ip信息写入iso
