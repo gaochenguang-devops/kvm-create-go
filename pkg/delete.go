@@ -60,6 +60,69 @@ type VMDeleteDetail struct {
 	Duration   time.Duration // 删除耗时
 }
 
+// 将DeleteStats转换为TaskStats以便于与CSV记录功能兼容
+func ConvertDeleteStatsToTaskStats(deleteStats *DeleteStats) *variable.TaskStats {
+	taskStats := &variable.TaskStats{
+		StartTime:     deleteStats.StartTime,
+		EndTime:       deleteStats.EndTime,
+		Duration:      deleteStats.Duration,
+		TotalHosts:    deleteStats.TotalHosts,
+		TotalVMs:      deleteStats.TotalVMs,
+		SuccessVMs:    deleteStats.SuccessVMs,
+		FailedVMs:     deleteStats.FailedVMs,
+		SkippedVMs:    deleteStats.SkippedVMs,
+		Concurrency:   deleteStats.Concurrency,
+		BatchCreation: deleteStats.BatchDeletion, // 批量删除对应批量创建
+		HostsStats:    make([]variable.HostStats, 0, len(deleteStats.HostsStats)),
+	}
+
+	// 转换主机统计数据
+	for _, hostDeleteStats := range deleteStats.HostsStats {
+		hostStats := variable.HostStats{
+			HostIP:     hostDeleteStats.HostIP,
+			Hostname:   hostDeleteStats.Hostname,
+			OSInfo:     hostDeleteStats.OSArch, // 使用OSArch作为OSInfo
+			TotalVMs:   hostDeleteStats.TotalVMs,
+			SuccessVMs: hostDeleteStats.SuccessVMs,
+			FailedVMs:  hostDeleteStats.FailedVMs,
+			SkippedVMs: hostDeleteStats.SkippedVMs,
+			StartTime:  hostDeleteStats.StartTime,
+			EndTime:    hostDeleteStats.EndTime,
+			Duration:   hostDeleteStats.Duration,
+			VMDetails:  make([]variable.VMDetail, 0, len(hostDeleteStats.VMDetails)),
+		}
+
+		// 转换虚拟机详细信息
+		for _, vmDeleteDetail := range hostDeleteStats.VMDetails {
+			vmDetail := variable.VMDetail{
+				Hostname:  vmDeleteDetail.Hostname,
+				Status:    vmDeleteDetail.Status,
+				ErrorMsg:  vmDeleteDetail.ErrorMsg,
+				StartTime: vmDeleteDetail.StartTime,
+				EndTime:   vmDeleteDetail.EndTime,
+				Duration:  vmDeleteDetail.Duration,
+				// 添加备份路径
+				Command: vmDeleteDetail.BackupPath, // 使用Command字段存储备份路径
+			}
+
+			// 如果有IP地址，添加到IPAddresses
+			if vmDeleteDetail.IPAddress != "" {
+				vmDetail.IPAddresses = []variable.Ip{
+					{
+						Mip: vmDeleteDetail.IPAddress,
+					},
+				}
+			}
+
+			hostStats.VMDetails = append(hostStats.VMDetails, vmDetail)
+		}
+
+		taskStats.HostsStats = append(taskStats.HostsStats, hostStats)
+	}
+
+	return taskStats
+}
+
 // 指定host删除
 func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
 	startTime := time.Now()
@@ -246,7 +309,8 @@ func VmSingleDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) erro
 	}).Info("删除任务结果统计")
 
 	// 将操作记录追加到当天的CSV文件
-	if err := AppendVMStatsToCSV(deleteStats, "delete"); err != nil {
+	taskStats := ConvertDeleteStatsToTaskStats(deleteStats)
+	if err := AppendVMStatsToCSV(taskStats, "delete"); err != nil {
 		logger.WithError(err).Error("追加VM删除统计到CSV文件失败")
 	}
 
@@ -328,7 +392,8 @@ func VmAllDelete(pms map[string][]variable.Vm, delFlags *variable.Flags) error {
 	}).Info("批量删除任务结果统计")
 
 	// 将操作记录追加到当天的CSV文件
-	if err := AppendVMStatsToCSV(deleteStats, "delete"); err != nil {
+	taskStats := ConvertDeleteStatsToTaskStats(deleteStats)
+	if err := AppendVMStatsToCSV(taskStats, "delete"); err != nil {
 		logger.WithError(err).Error("追加VM删除统计到CSV文件失败")
 	}
 

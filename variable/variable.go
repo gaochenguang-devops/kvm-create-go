@@ -2,8 +2,8 @@ package variable
 
 import (
 	"bufio"
-	"fmt"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 	"vm/logger"
@@ -258,31 +258,83 @@ type TaskStats struct {
 var Info Infoall
 
 func init() {
+	// 初始化操作系统映射表
+	initOSMap()
+}
 
-	// 创建一个空的map来存储文件路径
+// initOSMap 从map.txt文件加载操作系统映射信息
+func initOSMap() {
+	mapFilePath := "init/map.txt"
+	logger.Log.Debugf("正在加载操作系统映射文件: %s", mapFilePath)
+
+	// 初始化空map
 	OsMap = make(map[string]string)
+
+	// 检查文件是否存在
+	if _, err := os.Stat(mapFilePath); os.IsNotExist(err) {
+		logger.Log.Errorf("操作系统映射文件不存在: %s", mapFilePath)
+		return
+	}
+
 	// 打开文件
-	file, err := os.Open("init/map.txt")
+	file, err := os.Open(mapFilePath)
 	if err != nil {
-		fmt.Println("无法打开文件:", err)
+		logger.Log.Errorf("无法打开操作系统映射文件: %v", err)
+		return
 	}
 	defer file.Close()
+
 	// 创建一个扫描器来读取文件内容
 	scanner := bufio.NewScanner(file)
+	lineNum := 0
+
+	// 逐行读取并解析
 	for scanner.Scan() {
+		lineNum++
 		line := scanner.Text()
-		// 假设每一行的格式为 key=value，使用等号分隔键和值
-		parts := strings.Split(line, "=")
-		if len(parts) == 2 {
-			key := strings.TrimSpace(parts[0])   // 去除键名前后的空格
-			value := strings.TrimSpace(parts[1]) // 去除值前后的空格
-			OsMap[key] = value                   // 将键值对存入map中
+		line = strings.TrimSpace(line)
+
+		// 跳过空行和注释行
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+
+		// 解析键值对
+		parts := strings.SplitN(line, "=", 2)
+		if len(parts) != 2 {
+			logger.Log.Warnf("第%d行格式不正确，已跳过: %s", lineNum, line)
+			continue
+		}
+
+		key := strings.TrimSpace(parts[0])
+		value := strings.TrimSpace(parts[1])
+
+		// 检查键和值是否为空
+		if key == "" {
+			logger.Log.Warnf("第%d行键名为空，已跳过", lineNum)
+			continue
+		}
+
+		// 使用filepath.Clean处理路径
+		if value != "" {
+			value = filepath.Clean(value)
+			OsMap[key] = value
+			logger.Log.Debugf("已加载映射: %s -> %s", key, value)
 		} else {
-			logger.Log.Errorf("无法解析的行: %s", line)
+			logger.Log.Warnf("第%d行值为空，已跳过: %s", lineNum, key)
 		}
 	}
+
+	// 检查扫描过程中是否出错
 	if err := scanner.Err(); err != nil {
-		logger.Log.Errorf("读取文件出错: %s", err)
+		logger.Log.Errorf("读取操作系统映射文件出错: %v", err)
+		return
 	}
 
+	// 输出加载结果
+	if len(OsMap) > 0 {
+		logger.Log.Debugf("成功加载%d个操作系统映射", len(OsMap))
+	} else {
+		logger.Log.Warnf("未加载任何操作系统映射，请检查文件内容")
+	}
 }

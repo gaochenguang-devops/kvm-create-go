@@ -16,9 +16,13 @@ import (
 type checkFlags struct {
 	Hosts       string
 	Concurrency int
-	CheckPM     bool
-	CheckVM     bool
+	Type        string // 检测类型: pm, vm, all, created
 	Format      string
+	Timeout     int    // 超时参数，单位为毫秒
+	User        string // SSH用户名
+	Password    string // SSH密码
+	Port        int    // SSH端口
+	Sf          bool   // 是否使用密钥认证
 }
 
 var checkOpts checkFlags
@@ -32,21 +36,31 @@ func CheckCmd() *cobra.Command {
 可以指定检测所有宿主机或特定宿主机，以及检测宿主机上的虚拟机。
 
 示例:
-  # 检测所有宿主机
-  kvm-create-go check --pm --hosts all
+  # 检测所有宿主机状态
+  kvm-create-go check -t pm -H all
 
-  # 检测特定宿主机
-  kvm-create-go check --pm --hosts 192.168.1.100,192.168.1.101
+  # 检测特定宿主机状态
+  kvm-create-go check -t pm -H 192.168.1.100,192.168.1.101
 
-  # 检测特定宿主机上的虚拟机
-  kvm-create-go check --vm --hosts 192.168.1.100
+  # 检测特定宿主机上的虚拟机状态
+  kvm-create-go check -t vm -H 192.168.1.100
 
-  # 同时检测宿主机和虚拟机
-  kvm-create-go check --pm --vm --hosts all`,
+  # 同时检测宿主机和虚拟机状态
+  kvm-create-go check -t all -H all
+
+  # 检测虚拟机是否已创建
+  kvm-create-go check -t created -H all -u root -p password`,
 		Run: func(cmd *cobra.Command, args []string) {
-			// 检查必须指定至少一种检测类型
-			if !checkOpts.CheckPM && !checkOpts.CheckVM {
-				fmt.Println("错误: 必须指定至少一种检测类型 (--pm 或 --vm)")
+			// 检查检测类型是否有效
+			validTypes := map[string]bool{
+				"pm":      true,
+				"vm":      true,
+				"all":     true,
+				"created": true,
+			}
+
+			if !validTypes[checkOpts.Type] {
+				fmt.Printf("错误: 无效的检测类型 '%s'，有效类型为: pm, vm, all, created\n", checkOpts.Type)
 				cmd.Help()
 				os.Exit(1)
 			}
@@ -76,22 +90,36 @@ func CheckCmd() *cobra.Command {
 
 			var result *pkg.MonitorResult
 
-			// 确定检测类型和输出格式
-			showType := "all"
-			if checkOpts.CheckPM && !checkOpts.CheckVM {
-				showType = "pm"
+			// 根据检测类型执行相应的检测
+			switch checkOpts.Type {
+			case "created":
+				logger.WithField("hosts", validHosts).Info("开始检测虚拟机创建状态")
+
+				// 检查SSH连接参数
+				if !checkOpts.Sf && checkOpts.Password == "" {
+					logger.Fatal("检测虚拟机创建状态需要提供SSH密码或使用密钥认证")
+				}
+
+				result = pkg.CheckVMCreated(pms, validHosts, checkOpts.User, checkOpts.Password, checkOpts.Port, checkOpts.Sf, checkOpts.Concurrency)
+			case "pm":
 				logger.WithField("hosts", validHosts).Info("开始检测宿主机存活状态")
-				result = pkg.CheckHostsAlive(validHosts, checkOpts.Concurrency)
-			} else if !checkOpts.CheckPM && checkOpts.CheckVM {
-				showType = "vm"
+				result = pkg.CheckHostsAlive(validHosts, checkOpts.Concurrency, checkOpts.Timeout)
+			case "vm":
 				logger.WithField("hosts", validHosts).Info("开始检测虚拟机存活状态")
-				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency)
-			} else {
+				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency, checkOpts.Timeout)
+			case "all":
 				logger.WithField("hosts", validHosts).Info("开始检测宿主机和虚拟机存活状态")
-				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency)
+				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency, checkOpts.Timeout)
 			}
 
 			// 输出检测结果
+			showType := checkOpts.Type
+			if showType == "all" {
+				showType = "all"
+			} else if showType == "created" {
+				showType = "vm"
+			}
+
 			output := pkg.FormatMonitorResult(result, showType)
 			fmt.Println(output)
 
@@ -109,11 +137,15 @@ func CheckCmd() *cobra.Command {
 	}
 
 	// 添加命令行参数
-	cmd.Flags().StringVar(&checkOpts.Hosts, "hosts", "all", "要检测的主机IP列表，多个IP用逗号分隔，或使用'all'检测所有主机")
-	cmd.Flags().IntVar(&checkOpts.Concurrency, "concurrency", 10, "并发检测数量")
-	cmd.Flags().BoolVar(&checkOpts.CheckPM, "pm", false, "检测宿主机存活状态")
-	cmd.Flags().BoolVar(&checkOpts.CheckVM, "vm", false, "检测虚拟机存活状态")
+	cmd.Flags().StringVarP(&checkOpts.Hosts, "hosts", "H", "all", "要检测的主机IP列表，多个IP用逗号分隔，或使用'all'检测所有主机")
+	cmd.Flags().IntVarP(&checkOpts.Concurrency, "concurrency", "c", 20, "并发检测数量")
+	cmd.Flags().StringVarP(&checkOpts.Type, "type", "t", "all", "检测类型: pm(仅宿主机), vm(仅虚拟机), all(宿主机和虚拟机), created(检测虚拟机是否已创建)")
 	cmd.Flags().StringVar(&checkOpts.Format, "format", "text", "输出格式: text, json (暂未实现)")
+	cmd.Flags().IntVar(&checkOpts.Timeout, "timeout", 500, "Ping超时时间(毫秒)")
+	cmd.Flags().StringVarP(&checkOpts.User, "user", "u", "root", "SSH用户名(当type=created时使用)")
+	cmd.Flags().StringVarP(&checkOpts.Password, "password", "p", "1", "SSH密码(当type=created时使用)")
+	cmd.Flags().IntVarP(&checkOpts.Port, "port", "P", 22, "SSH端口(当type=created时使用)")
+	cmd.Flags().BoolVarP(&checkOpts.Sf, "Secret", "s", false, "是否免密执行(当type=created时使用)")
 
 	return cmd
 }

@@ -2,6 +2,7 @@ package utils
 
 import (
 	"fmt"
+	"net"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -28,6 +29,8 @@ type VMStatus struct {
 	Hostname  string
 	IP        string
 	IsAlive   bool
+	IsCreated bool   // 是否已在宿主机上创建
+	VMState   string // 虚拟机状态: running, shut off, paused等
 	Latency   time.Duration
 	ErrorMsg  string
 	Timestamp time.Time
@@ -35,29 +38,31 @@ type VMStatus struct {
 
 // 检测结果汇总
 type MonitorResult struct {
-	TotalHosts  int
-	AliveHosts  int
-	DeadHosts   int
-	TotalVMs    int
-	AliveVMs    int
-	DeadVMs     int
-	HostsStatus []HostStatus
-	VMsStatus   []VMStatus
-	StartTime   time.Time
-	EndTime     time.Time
-	Duration    time.Duration
+	TotalHosts   int
+	AliveHosts   int
+	DeadHosts    int
+	TotalVMs     int
+	AliveVMs     int
+	DeadVMs      int
+	CreatedVMs   int // 已创建的虚拟机数量
+	UncreatedVMs int // 未创建的虚拟机数量
+	HostsStatus  []HostStatus
+	VMsStatus    []VMStatus
+	StartTime    time.Time
+	EndTime      time.Time
+	Duration     time.Duration
 }
 
 // 使用ICMP ping检测主机是否存活
-func pingHost(ip string) (bool, time.Duration, error) {
+func pingHost(ip string, timeoutMs int) (bool, time.Duration, error) {
 	// 根据操作系统选择ping命令参数
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		// Windows系统下的ping命令
-		cmd = exec.Command("ping", "-n", "3", "-w", "1000", ip)
+		// Windows系统下的ping命令 - 使用传入的超时值
+		cmd = exec.Command("ping", "-n", "1", "-w", fmt.Sprintf("%d", timeoutMs), ip)
 	} else {
-		// Linux/Unix系统下的ping命令
-		cmd = exec.Command("ping", "-c", "3", "-W", "1", ip)
+		// Linux/Unix系统下的ping命令 - 使用传入的超时值(秒)
+		cmd = exec.Command("ping", "-c", "1", "-W", fmt.Sprintf("%.1f", float64(timeoutMs)/1000), ip)
 	}
 
 	// 记录开始时间
@@ -67,7 +72,7 @@ func pingHost(ip string) (bool, time.Duration, error) {
 	output, err := cmd.CombinedOutput()
 
 	// 计算耗时
-	latency := time.Since(start) / 3 // 平均延迟
+	latency := time.Since(start)
 
 	// 检查ping命令是否成功执行
 	if err != nil {
@@ -84,7 +89,7 @@ func pingHost(ip string) (bool, time.Duration, error) {
 }
 
 // 检测宿主机是否存活
-func CheckHostsAlive(hosts []string, concurrency int) *MonitorResult {
+func CheckHostsAlive(hosts []string, concurrency int, timeoutMs int) *MonitorResult {
 	result := &MonitorResult{
 		TotalHosts:  len(hosts),
 		StartTime:   time.Now(),
@@ -110,7 +115,7 @@ func CheckHostsAlive(hosts []string, concurrency int) *MonitorResult {
 				Timestamp: time.Now(),
 			}
 
-			isAlive, latency, err := pingHost(ip)
+			isAlive, latency, err := pingHost(ip, timeoutMs)
 			status.IsAlive = isAlive
 			status.Latency = latency
 
@@ -148,7 +153,7 @@ func CheckHostsAlive(hosts []string, concurrency int) *MonitorResult {
 }
 
 // 检测特定宿主机下的所有虚拟机是否存活
-func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int) *MonitorResult {
+func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int, timeoutMs int) *MonitorResult {
 	result := &MonitorResult{
 		TotalHosts:  len(hosts),
 		StartTime:   time.Now(),
@@ -156,18 +161,20 @@ func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int
 		VMsStatus:   make([]VMStatus, 0),
 	}
 
-	var wg sync.WaitGroup
-	semaphore := make(chan struct{}, concurrency)
 	var resultMutex sync.Mutex
+	var wg sync.WaitGroup
 
-	// 首先检测宿主机是否存活
+	// 第一步：先并发检测所有宿主机状态
+	hostStatusMap := make(map[string]HostStatus)
+	hostSemaphore := make(chan struct{}, concurrency)
+
 	for _, host := range hosts {
 		wg.Add(1)
-		semaphore <- struct{}{} // 获取信号量
+		hostSemaphore <- struct{}{} // 获取信号量
 
 		go func(hostIP string) {
 			defer func() {
-				<-semaphore // 释放信号量
+				<-hostSemaphore // 释放信号量
 				wg.Done()
 			}()
 
@@ -176,104 +183,124 @@ func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int
 				Timestamp: time.Now(),
 			}
 
-			isAlive, latency, err := pingHost(hostIP)
+			isAlive, latency, err := pingHost(hostIP, timeoutMs)
 			hostStatus.IsAlive = isAlive
 			hostStatus.Latency = latency
 
+			if err != nil {
+				hostStatus.ErrorMsg = err.Error()
+			}
+
 			resultMutex.Lock()
+			hostStatusMap[hostIP] = hostStatus // 保存宿主机状态以供后续使用
 			if hostStatus.IsAlive {
 				result.AliveHosts++
 				logger.WithFields(logrus.Fields{
 					"host":    hostIP,
 					"latency": latency,
 				}).Info("宿主机在线")
-
-				// 如果宿主机存活，检测其上的虚拟机
-				if vms, ok := pms[hostIP]; ok {
-					for _, vm := range vms {
-						// 只检测有IP的虚拟机
-						if len(vm.Ip) > 0 {
-							vmIP := vm.Ip[0].Mip
-							result.TotalVMs++
-
-							// 检测虚拟机是否存活
-							vmIsAlive, vmLatency, vmErr := pingHost(vmIP)
-
-							vmStatus := VMStatus{
-								HostIP:    hostIP,
-								Hostname:  vm.Hostname,
-								IP:        vmIP,
-								IsAlive:   vmIsAlive,
-								Latency:   vmLatency,
-								Timestamp: time.Now(),
-							}
-
-							if vmErr != nil {
-								vmStatus.ErrorMsg = vmErr.Error()
-							}
-
-							if vmStatus.IsAlive {
-								result.AliveVMs++
-								logger.WithFields(logrus.Fields{
-									"host":    hostIP,
-									"vm":      vm.Hostname,
-									"vm_ip":   vmIP,
-									"latency": vmLatency,
-								}).Info("虚拟机在线")
-							} else {
-								result.DeadVMs++
-								logger.WithFields(logrus.Fields{
-									"host":  hostIP,
-									"vm":    vm.Hostname,
-									"vm_ip": vmIP,
-								}).Warn("虚拟机离线")
-							}
-
-							result.VMsStatus = append(result.VMsStatus, vmStatus)
-						}
-					}
-				}
 			} else {
 				result.DeadHosts++
-				if err != nil {
-					hostStatus.ErrorMsg = err.Error()
-				}
 				logger.WithFields(logrus.Fields{
 					"host": hostIP,
 				}).Warn("宿主机离线")
-
-				// 如果宿主机不存活，其上的虚拟机也标记为不存活
-				if vms, ok := pms[hostIP]; ok {
-					for _, vm := range vms {
-						if len(vm.Ip) > 0 {
-							vmIP := vm.Ip[0].Mip
-							result.TotalVMs++
-							result.DeadVMs++
-
-							vmStatus := VMStatus{
-								HostIP:    hostIP,
-								Hostname:  vm.Hostname,
-								IP:        vmIP,
-								IsAlive:   false,
-								ErrorMsg:  "宿主机离线",
-								Timestamp: time.Now(),
-							}
-
-							result.VMsStatus = append(result.VMsStatus, vmStatus)
-
-							logger.WithFields(logrus.Fields{
-								"host":  hostIP,
-								"vm":    vm.Hostname,
-								"vm_ip": vmIP,
-							}).Warn("虚拟机离线(宿主机离线)")
-						}
-					}
-				}
 			}
-
 			result.HostsStatus = append(result.HostsStatus, hostStatus)
 			resultMutex.Unlock()
 		}(host)
+	}
+
+	// 等待所有宿主机检测完成
+	wg.Wait()
+
+	// 第二步：并发检测虚拟机状态
+	vmSemaphore := make(chan struct{}, concurrency*2) // 虚拟机检测可以用更高的并发
+
+	for hostIP, hostStatus := range hostStatusMap {
+		if vms, ok := pms[hostIP]; ok {
+			for _, vm := range vms {
+				if len(vm.Ip) > 0 {
+					vmIP := vm.Ip[0].Mip
+
+					// 如果宿主机已离线，直接标记VM为离线
+					if !hostStatus.IsAlive {
+						resultMutex.Lock()
+						result.TotalVMs++
+						result.DeadVMs++
+
+						vmStatus := VMStatus{
+							HostIP:    hostIP,
+							Hostname:  vm.Hostname,
+							IP:        vmIP,
+							IsAlive:   false,
+							ErrorMsg:  "宿主机离线",
+							Timestamp: time.Now(),
+						}
+
+						result.VMsStatus = append(result.VMsStatus, vmStatus)
+						logger.WithFields(logrus.Fields{
+							"host":  hostIP,
+							"vm":    vm.Hostname,
+							"vm_ip": vmIP,
+						}).Debug("虚拟机离线(宿主机离线)")
+						resultMutex.Unlock()
+						continue
+					}
+
+					// 宿主机在线，检测虚拟机
+					wg.Add(1)
+					vmSemaphore <- struct{}{} // 获取信号量
+
+					go func(hostIP, vmHostname, vmIP string) {
+						defer func() {
+							<-vmSemaphore // 释放信号量
+							wg.Done()
+						}()
+
+						resultMutex.Lock()
+						result.TotalVMs++
+						resultMutex.Unlock()
+
+						// 检测虚拟机是否存活
+						vmIsAlive, vmLatency, vmErr := pingHost(vmIP, timeoutMs)
+
+						vmStatus := VMStatus{
+							HostIP:    hostIP,
+							Hostname:  vmHostname,
+							IP:        vmIP,
+							IsAlive:   vmIsAlive,
+							Latency:   vmLatency,
+							Timestamp: time.Now(),
+						}
+
+						if vmErr != nil {
+							vmStatus.ErrorMsg = vmErr.Error()
+						}
+
+						resultMutex.Lock()
+						if vmStatus.IsAlive {
+							result.AliveVMs++
+							logger.WithFields(logrus.Fields{
+								"host":    hostIP,
+								"vm":      vmHostname,
+								"vm_ip":   vmIP,
+								"latency": vmLatency,
+							}).Info("虚拟机在线")
+						} else {
+							result.DeadVMs++
+							logger.WithFields(logrus.Fields{
+								"host":  hostIP,
+								"vm":    vmHostname,
+								"vm_ip": vmIP,
+							}).Warn("虚拟机离线")
+						}
+
+						result.VMsStatus = append(result.VMsStatus, vmStatus)
+						resultMutex.Unlock()
+					}(hostIP, vm.Hostname, vmIP)
+				}
+			}
+		}
 	}
 
 	wg.Wait()
@@ -283,7 +310,179 @@ func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int
 	return result
 }
 
-// 格式化输出监控结果
+// 检测特定宿主机上虚拟机是否已创建
+func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, password string, port int, sf bool, concurrency int) *MonitorResult {
+	result := &MonitorResult{
+		TotalHosts:  len(hosts),
+		StartTime:   time.Now(),
+		HostsStatus: make([]HostStatus, 0, len(hosts)),
+		VMsStatus:   make([]VMStatus, 0),
+	}
+
+	var resultMutex sync.Mutex
+	var wg sync.WaitGroup
+	hostSemaphore := make(chan struct{}, concurrency)
+
+	// 首先检测所有宿主机SSH连接
+	for _, hostIP := range hosts {
+		wg.Add(1)
+		hostSemaphore <- struct{}{} // 获取信号量
+
+		go func(hostIP string) {
+			defer func() {
+				<-hostSemaphore // 释放信号量
+				wg.Done()
+			}()
+
+			hostStatus := HostStatus{
+				IP:        hostIP,
+				Timestamp: time.Now(),
+			}
+
+			// 建立SSH连接
+			sshClient, errMsg, err := GetSSHConect(net.ParseIP(hostIP), user, port, password, sf)
+			if err != nil {
+				hostStatus.IsAlive = false
+				hostStatus.ErrorMsg = fmt.Sprintf("SSH连接失败: %s, %v", errMsg, err)
+
+				resultMutex.Lock()
+				result.DeadHosts++
+				result.HostsStatus = append(result.HostsStatus, hostStatus)
+				logger.WithFields(logrus.Fields{
+					"host":  hostIP,
+					"error": err,
+				}).Warn("宿主机SSH连接失败")
+				resultMutex.Unlock()
+				return
+			}
+			defer sshClient.Close()
+
+			// SSH连接成功，宿主机在线
+			hostStatus.IsAlive = true
+			resultMutex.Lock()
+			result.AliveHosts++
+			result.HostsStatus = append(result.HostsStatus, hostStatus)
+			resultMutex.Unlock()
+			logger.WithFields(logrus.Fields{
+				"host": hostIP,
+			}).Info("宿主机SSH连接成功")
+
+			// 查询所有虚拟机状态 (virsh list --all)
+			cmd := "virsh list --all --name"
+			createdVMs, stderr, err := ExecCmdBySSH(sshClient, net.ParseIP(hostIP), cmd)
+			if err != nil {
+				logger.WithFields(logrus.Fields{
+					"host":   hostIP,
+					"error":  err,
+					"stderr": stderr,
+				}).Warn("获取虚拟机列表失败")
+				return
+			}
+
+			// 将创建的虚拟机名转换为map，便于快速查找
+			createdVMMap := make(map[string]bool)
+			for _, vmName := range strings.Split(strings.TrimSpace(createdVMs), "\n") {
+				if vmName != "" {
+					createdVMMap[vmName] = true
+				}
+			}
+
+			// 获取虚拟机状态详情
+			cmd = "virsh list --all"
+			vmListOutput, stderr, err := ExecCmdBySSH(sshClient, net.ParseIP(hostIP), cmd)
+			if err != nil {
+				logger.WithFields(logrus.Fields{
+					"host":   hostIP,
+					"error":  err,
+					"stderr": stderr,
+				}).Warn("获取虚拟机状态失败")
+				return
+			}
+
+			// 解析虚拟机状态输出，提取状态信息
+			vmStateMap := parseVirshListOutput(vmListOutput)
+
+			// 检查参数文件中每一台虚拟机是否已创建
+			if vms, ok := pms[hostIP]; ok {
+				for _, vm := range vms {
+					resultMutex.Lock()
+					result.TotalVMs++
+
+					vmStatus := VMStatus{
+						HostIP:    hostIP,
+						Hostname:  vm.Hostname,
+						Timestamp: time.Now(),
+					}
+
+					if len(vm.Ip) > 0 {
+						vmStatus.IP = vm.Ip[0].Mip
+					}
+
+					// 检查是否已创建
+					if _, exists := createdVMMap[vm.Hostname]; exists {
+						vmStatus.IsCreated = true
+						result.CreatedVMs++
+
+						// 获取虚拟机状态
+						if state, ok := vmStateMap[vm.Hostname]; ok {
+							vmStatus.VMState = state
+						}
+
+						logger.WithFields(logrus.Fields{
+							"host":     hostIP,
+							"vm":       vm.Hostname,
+							"vm_state": vmStatus.VMState,
+						}).Info("虚拟机已创建")
+					} else {
+						vmStatus.IsCreated = false
+						result.UncreatedVMs++
+						logger.WithFields(logrus.Fields{
+							"host": hostIP,
+							"vm":   vm.Hostname,
+						}).Warn("虚拟机未创建")
+					}
+
+					result.VMsStatus = append(result.VMsStatus, vmStatus)
+					resultMutex.Unlock()
+				}
+			}
+		}(hostIP)
+	}
+
+	wg.Wait()
+	result.EndTime = time.Now()
+	result.Duration = result.EndTime.Sub(result.StartTime)
+
+	return result
+}
+
+// 解析virsh list --all命令的输出，提取虚拟机状态
+func parseVirshListOutput(output string) map[string]string {
+	result := make(map[string]string)
+	lines := strings.Split(output, "\n")
+
+	// 跳过表头 (前两行)
+	for i := 2; i < len(lines); i++ {
+		line := strings.TrimSpace(lines[i])
+		if line == "" {
+			continue
+		}
+
+		// 解析行内容，提取ID、名称和状态
+		// 格式示例: " 1     test-vm               running"
+		//          " -     another-vm             shut off"
+		fields := strings.Fields(line)
+		if len(fields) >= 3 {
+			vmName := fields[1]
+			vmState := strings.Join(fields[2:], " ") // 状态可能包含空格
+			result[vmName] = vmState
+		}
+	}
+
+	return result
+}
+
+// 格式化输出监控结果，添加虚拟机创建状态
 func FormatMonitorResult(result *MonitorResult, showType string) string {
 	var output strings.Builder
 
@@ -314,18 +513,49 @@ func FormatMonitorResult(result *MonitorResult, showType string) string {
 	if showType == "vm" || showType == "all" {
 		// 输出虚拟机状态
 		output.WriteString("虚拟机状态统计:\n")
-		output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d\n\n", result.TotalVMs, result.AliveVMs, result.DeadVMs))
-		output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n", "宿主机IP", "虚拟机名", "虚拟机IP", "状态", "延迟", "错误信息"))
-		output.WriteString(strings.Repeat("-", 80) + "\n")
+		// 增加虚拟机创建状态统计
+		if result.CreatedVMs > 0 || result.UncreatedVMs > 0 {
+			output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d, 已创建: %d, 未创建: %d\n\n",
+				result.TotalVMs, result.AliveVMs, result.DeadVMs, result.CreatedVMs, result.UncreatedVMs))
+			output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-8s %-10s %-10s %s\n",
+				"宿主机IP", "虚拟机名", "虚拟机IP", "存活", "已创建", "状态", "延迟", "错误信息"))
+		} else {
+			output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d\n\n",
+				result.TotalVMs, result.AliveVMs, result.DeadVMs))
+			output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n",
+				"宿主机IP", "虚拟机名", "虚拟机IP", "状态", "延迟", "错误信息"))
+		}
+		output.WriteString(strings.Repeat("-", 90) + "\n")
 
 		for _, vm := range result.VMsStatus {
-			status := "离线"
+			aliveStatus := "离线"
+			createdStatus := "-"
+			vmState := "-"
 			latency := "-"
+
 			if vm.IsAlive {
-				status = "在线"
+				aliveStatus = "在线"
 				latency = fmt.Sprintf("%.2fms", float64(vm.Latency.Microseconds())/1000.0)
 			}
-			output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n", vm.HostIP, vm.Hostname, vm.IP, status, latency, vm.ErrorMsg))
+
+			// 显示虚拟机创建状态和虚拟机状态
+			if vm.IsCreated {
+				createdStatus = "是"
+				vmState = vm.VMState
+				if vmState == "" {
+					vmState = "-"
+				}
+			} else {
+				createdStatus = "否"
+			}
+
+			if result.CreatedVMs > 0 || result.UncreatedVMs > 0 {
+				output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-8s %-10s %-10s %s\n",
+					vm.HostIP, vm.Hostname, vm.IP, aliveStatus, createdStatus, vmState, latency, vm.ErrorMsg))
+			} else {
+				output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n",
+					vm.HostIP, vm.Hostname, vm.IP, aliveStatus, latency, vm.ErrorMsg))
+			}
 		}
 	}
 

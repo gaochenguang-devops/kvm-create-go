@@ -21,6 +21,7 @@ func StatsCmd() *cobra.Command {
 	var statsDir string
 	var listOnly bool
 	var date string
+	var debug bool
 
 	var statsCmd = &cobra.Command{
 		Use:   "stats",
@@ -30,6 +31,9 @@ func StatsCmd() *cobra.Command {
 			if listOnly {
 				return listStatsFiles(statsDir)
 			}
+			if debug {
+				return displayCSVDebug(date, statsDir)
+			}
 			return displayDailyStats(date, statsDir)
 		},
 	}
@@ -37,6 +41,7 @@ func StatsCmd() *cobra.Command {
 	statsCmd.Flags().StringVarP(&statsDir, "dir", "r", "log", "统计文件所在目录")
 	statsCmd.Flags().BoolVarP(&listOnly, "list", "l", false, "仅列出可用的统计文件")
 	statsCmd.Flags().StringVarP(&date, "date", "t", "", "指定日期(格式:YYYY-MM-DD)，默认为今天")
+	statsCmd.Flags().BoolVarP(&debug, "debug", "d", false, "显示CSV文件的原始内容，用于调试")
 
 	return statsCmd
 }
@@ -157,19 +162,26 @@ func displayDailyStats(date string, statsDir string) error {
 	// 跳过标题行
 	for i := 1; i < len(records); i++ {
 		record := records[i]
-		operation := record[0]
-		timestamp := record[1]
-		hostIP := record[2]
-		vmName := record[3]
-		status := record[9]
-		duration := record[12]
+
+		// 确保记录包含足够的字段
+		if len(record) < 18 {
+			logger.WithField("record", record).Warn("CSV记录格式不正确，跳过")
+			continue
+		}
+
+		operation := record[0] // 操作类型
+		timestamp := record[1] // 执行时间
+		hostIP := record[2]    // 主机IP
+		vmName := record[8]    // 虚拟机名称（第9个字段）
+		status := record[14]   // 状态（第15个字段）
+		duration := record[17] // 耗时（第18个字段）
 
 		// 处理CPU和内存信息
 		cpu := ""
 		memory := ""
-		if operation == "创建" && len(record) > 6 {
-			cpu = record[5]
-			memory = record[6]
+		if operation == "创建" && len(record) > 10 {
+			cpu = record[10]    // CPU核心（第11个字段）
+			memory = record[11] // 内存MB（第12个字段）
 		}
 
 		// 显示记录
@@ -203,6 +215,71 @@ func displayDailyStats(date string, statsDir string) error {
 	fmt.Printf("失败: %d (%.2f%%)\n", failedCount, float64(failedCount)/float64(len(records)-1)*100)
 	fmt.Printf("跳过: %d (%.2f%%)\n", skippedCount, float64(skippedCount)/float64(len(records)-1)*100)
 	fmt.Printf("平均耗时: %.2f 秒\n", totalDuration/float64(len(records)-1))
+
+	return nil
+}
+
+// 显示CSV文件的原始内容（用于调试）
+func displayCSVDebug(date string, statsDir string) error {
+	// 如果未指定日期，使用今天
+	if date == "" {
+		date = time.Now().Format("2006-01-02")
+	}
+
+	// 构建文件路径
+	filePath := filepath.Join(statsDir, fmt.Sprintf("VMStats-%s.csv", date))
+
+	// 检查文件是否存在
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		fmt.Printf("未找到日期 %s 的统计数据\n", date)
+		return nil
+	}
+
+	// 打开CSV文件
+	file, err := os.Open(filePath)
+	if err != nil {
+		logger.WithError(err).Error("打开统计文件失败")
+		return err
+	}
+	defer file.Close()
+
+	// 创建CSV读取器
+	reader := csv.NewReader(file)
+	records, err := reader.ReadAll()
+	if err != nil {
+		logger.WithError(err).Error("读取CSV数据失败")
+		return err
+	}
+
+	if len(records) <= 1 {
+		fmt.Printf("日期 %s 的统计数据为空\n", date)
+		return nil
+	}
+
+	// 显示标题
+	fmt.Printf("=== %s CSV原始内容（调试模式）===\n\n", date)
+
+	// 显示标题行
+	fmt.Println("标题行:")
+	for i, field := range records[0] {
+		fmt.Printf("  %d: %s\n", i, field)
+	}
+	fmt.Println()
+
+	// 显示数据行
+	fmt.Println("数据行:")
+	for i := 1; i < len(records); i++ {
+		fmt.Printf("行 %d:\n", i)
+		record := records[i]
+		for j, field := range record {
+			if j < len(records[0]) {
+				fmt.Printf("  %d (%s): %s\n", j, records[0][j], field)
+			} else {
+				fmt.Printf("  %d: %s\n", j, field)
+			}
+		}
+		fmt.Println()
+	}
 
 	return nil
 }

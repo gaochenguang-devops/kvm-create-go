@@ -937,6 +937,9 @@ func AppendVMStatsToCSV(stats interface{}, operation string) error {
 					ipAddr = vm.IPAddresses[0].Mip
 				}
 
+				// 使用Command字段作为备份路径
+				backupPath := vm.Command
+
 				record := []string{
 					"删除",
 					timestamp,
@@ -954,7 +957,7 @@ func AppendVMStatsToCSV(stats interface{}, operation string) error {
 					strconv.Itoa(vm.DataDisk),
 					vm.Status,
 					ipAddr,
-					"", // 备份路径，这里需要根据实际情况填充
+					backupPath, // 备份路径
 					fmt.Sprintf("%.2f", vm.Duration.Seconds()),
 					vm.ErrorMsg,
 					"", // 删除操作没有执行命令
@@ -1202,33 +1205,31 @@ func (tp *TransferProgress) Update(n int) {
 	tp.TransferredSize += int64(n)
 	now := time.Now()
 
-	// 每500ms更新一次速度，避免频繁更新
-	if now.Sub(tp.LastUpdateTime) >= 500*time.Millisecond {
-		elapsed := now.Sub(tp.LastUpdateTime).Seconds()
+	// 更新进度和速度信息
+	elapsed := now.Sub(tp.LastUpdateTime).Seconds()
+	bytesTransferredSinceLastUpdate := tp.TransferredSize - tp.lastBytes
+
+	// 降低更新频率，改为每250ms更新一次
+	if elapsed >= 0.25 || tp.TransferredSize == tp.TotalSize {
 		if elapsed > 0 {
-			bytesTransferredSinceLastUpdate := tp.TransferredSize - tp.lastBytes
 			tp.Speed = float64(bytesTransferredSinceLastUpdate) / elapsed
 		}
 		tp.LastUpdateTime = now
 		tp.lastBytes = tp.TransferredSize
-	}
 
-	// 计算百分比
-	if tp.TotalSize > 0 {
-		tp.Percentage = float64(tp.TransferredSize) * 100 / float64(tp.TotalSize)
-	}
+		// 计算百分比
+		if tp.TotalSize > 0 {
+			tp.Percentage = float64(tp.TransferredSize) * 100 / float64(tp.TotalSize)
+		}
 
-	// 打印进度
-	tp.Display()
+		// 显示进度
+		tp.Display()
+	}
 }
 
 // Display 显示传输进度
 func (tp *TransferProgress) Display() {
-	// 每秒或每3%更新一次显示
-	now := time.Now()
-	if now.Sub(tp.LastUpdateTime) < time.Second && tp.Percentage < 100 {
-		return
-	}
+	// 强制每次调用时显示进度
 
 	// 计算预计剩余时间
 	var eta string
@@ -1260,18 +1261,51 @@ func (tp *TransferProgress) Display() {
 	transferredStr := formatSize(tp.TransferredSize)
 	totalStr := formatSize(tp.TotalSize)
 
-	fmt.Printf("\r传输: %s [%.1f%%] %s/%s %s ETA: %s",
+	// 进度条宽度 - 确保进度不会超过100%
+	width := 30
+	percentage := tp.Percentage
+	if percentage > 100 {
+		percentage = 100
+	}
+
+	completed := int(percentage * float64(width) / 100)
+	if completed > width {
+		completed = width
+	}
+	if completed < 0 {
+		completed = 0
+	}
+
+	remaining := width - completed
+	if remaining < 0 {
+		remaining = 0
+	}
+
+	bar := strings.Repeat("=", completed)
+	if completed < width {
+		bar += ">"
+		remaining--
+	}
+	if remaining > 0 {
+		bar += strings.Repeat(" ", remaining)
+	}
+
+	// 使用简单的回车符而不是ANSI转义序列
+	progressText := fmt.Sprintf("\r传输: %s [%s] %.1f%% %s/%s %s ETA: %s",
 		filepath.Base(tp.FileName),
-		tp.Percentage,
+		bar,
+		percentage,
 		transferredStr,
 		totalStr,
 		speedStr,
-		eta,
-	)
+		eta)
+
+	// 直接写入标准输出
+	fmt.Fprint(os.Stdout, progressText)
 
 	// 传输完成后换行
 	if tp.TransferredSize >= tp.TotalSize {
-		fmt.Println()
+		fmt.Fprintln(os.Stdout, "")
 	}
 }
 
@@ -1313,11 +1347,38 @@ func NewResumableWriter(sshClient *ssh.Client, host net.IP, sftpFile *sftp.File,
 
 // Write 实现io.Writer接口
 func (rw *ResumableWriter) Write(p []byte) (n int, err error) {
-	n, err = rw.sftpFile.Write(p)
-	if err == nil {
-		rw.progress.Update(n)
+	// 对于大数据块，分段写入以获得更频繁的进度更新
+	const chunkSize = 1024 * 1024 // 1MB的分块大小
+
+	if len(p) > chunkSize {
+		// 分块写入大文件
+		for offset := 0; offset < len(p); offset += chunkSize {
+			// 计算当前块大小
+			end := offset + chunkSize
+			if end > len(p) {
+				end = len(p)
+			}
+
+			// 写入当前块
+			chunkN, chunkErr := rw.sftpFile.Write(p[offset:end])
+			n += chunkN
+
+			// 更新进度
+			if chunkErr == nil {
+				rw.progress.Update(chunkN)
+			} else {
+				return n, chunkErr
+			}
+		}
+		return n, nil
+	} else {
+		// 小文件直接写入
+		n, err = rw.sftpFile.Write(p)
+		if err == nil {
+			rw.progress.Update(n)
+		}
+		return n, err
 	}
-	return
 }
 
 // CopyLocalFileToRemote 将本地文件复制到远程服务器，支持断点续传
@@ -1362,7 +1423,8 @@ func CopyLocalFileToRemote(sshClient *ssh.Client, host net.IP, localPath, remote
 		// 检查远程文件是否已经完整
 		dstMd5 := remoteMd5Sum(sshClient, host, remotePath)
 		if srcMd5 == dstMd5 {
-			logger.Log.Debugf("远程文件 %s 已存在且是最新版本，跳过复制", remotePath)
+			logger.Log.Infof("远程文件 %s 已存在且是最新版本，跳过复制", remotePath)
+			fmt.Printf("文件 %s 已存在且是最新版本，跳过复制\n", filepath.Base(remotePath))
 			return nil
 		}
 
@@ -1408,8 +1470,9 @@ func CopyLocalFileToRemote(sshClient *ssh.Client, host net.IP, localPath, remote
 	// 创建带进度的文件写入器
 	resumableWriter := NewResumableWriter(sshClient, host, dstFile, remotePath, totalSize, srcMd5)
 
-	// 复制文件内容
-	_, err = io.Copy(resumableWriter, srcFile)
+	// 使用更小的缓冲区进行复制，强制更频繁更新进度
+	buf := make([]byte, 32*1024) // 32KB缓冲区
+	_, err = io.CopyBuffer(resumableWriter, srcFile, buf)
 	if err != nil {
 		return fmt.Errorf("复制文件内容失败: %v", err)
 	}
@@ -1440,6 +1503,19 @@ func Copy(sshClient *ssh.Client, host net.IP, localPath, remotePath string) erro
 	}
 	defer sftpClient.Close()
 
+	// 如果是文件且大于10MB，在开始前输出提示
+	if !fileInfo.IsDir() && fileInfo.Size() > 10*1024*1024 {
+		fmt.Fprintf(os.Stdout, "开始传输文件: %s (%.2f MB) 到 %s...\n",
+			filepath.Base(localPath),
+			float64(fileInfo.Size())/(1024*1024),
+			host.String())
+
+		// 简单初始化进度显示
+		fmt.Fprintf(os.Stdout, "准备传输中...\r")
+
+		// 注：已移除独立进度线程，改为依赖TransferProgress更新进度
+	}
+
 	// 确保远程目标目录存在
 	remoteDir := filepath.Dir(remotePath)
 	if _, err = sftpClient.Stat(remoteDir); err != nil {
@@ -1452,7 +1528,13 @@ func Copy(sshClient *ssh.Client, host net.IP, localPath, remotePath string) erro
 	if fileInfo.IsDir() {
 		return CopyLocalDirToRemote(sshClient, host, localPath, remotePath)
 	} else {
-		return CopyLocalFileToRemote(sshClient, host, localPath, remotePath)
+		err := CopyLocalFileToRemote(sshClient, host, localPath, remotePath)
+		if err == nil && fileInfo.Size() > 10*1024*1024 {
+			// 传输完成后清空进度行并显示完成信息
+			fmt.Fprintf(os.Stdout, "\r                                                                    \r")
+			fmt.Fprintf(os.Stdout, "文件 %s 传输完成!\n", filepath.Base(localPath))
+		}
+		return err
 	}
 }
 
