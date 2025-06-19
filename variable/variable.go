@@ -50,11 +50,14 @@ type LocalFlags struct {
 }
 
 type Commands struct {
-	Command     string
-	Timeout     int    // 命令执行超时时间(秒)
-	Format      string // 输出格式: text, json, table
-	Filter      string // 过滤输出结果(grep)
-	SaveHistory bool   // 是否保存命令历史
+	Command        string
+	Timeout        int    // 命令执行超时时间(秒)
+	Format         string // 输出格式: text, json, table
+	Filter         string // 过滤输出结果(grep)
+	SaveHistory    bool   // 是否保存命令历史
+	Target         string // 目标主机或虚拟机IP，多个用逗号分隔
+	TargetType     string // 目标类型: host, vm, auto
+	LegacyVmTarget string // 旧版本的虚拟机目标IP参数（兼容性）
 }
 
 const X86_tem = `{{if contains .Os "arm"}}

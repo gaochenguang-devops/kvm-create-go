@@ -1,6 +1,6 @@
 # KVM虚拟机创建与管理工具
 
-![版本](https://img.shields.io/badge/版本-V1.0-blue)
+![版本](https://img.shields.io/badge/版本-V2.0-blue)
 
 一个强大的KVM虚拟机批量创建和管理工具，基于Go语言开发，提供命令行界面，支持多主机并发操作、虚拟机创建、删除以及环境设置。
 
@@ -16,9 +16,9 @@
     - [Linux用户](#linux用户)
   - [详细使用指南](#详细使用指南)
     - [创建虚拟机](#创建虚拟机)
-    - [删除虚拟机](#删除虚拟机)
     - [安装KVM环境](#安装kvm环境)
     - [本地操作](#本地操作)
+    - [删除虚拟机](#删除虚拟机)
     - [执行Shell命令](#执行shell命令)
     - [查看统计信息](#查看统计信息)
     - [检查主机状态](#检查主机状态)
@@ -106,17 +106,17 @@
 
 1. 下载适合您平台的版本（amd64或arm64）
    ```bash
-   wget https://github.com/yourorg/kvm-create-go/releases/latest/download/kvm-create-go_linux_amd64
+   wget https://github.com/gao1021968831/kvm-create-go/releases/latest/download/kvm-create-go_linux_amd64.tar.gz
    chmod +x kvm-create-go_linux_amd64
    ```
 
 2. 准备工作环境
    ```bash 
-   # 创建必要目录
-   mkdir -p files init log
+   tar -xavf kvm-create-go_linux_amd64.tar.gz
    
    # 复制镜像到工作目录
-   cp /path/to/your/image.qcow2 ./
+   cd kvm-create-go_linux_amd64
+   cp image.qcow2 ./
    
    # 准备参数文件
    cp example_parameter.xlsx parameter.xlsx
@@ -130,6 +130,30 @@
 ## 详细使用指南
 
 ### 创建虚拟机
+
+### 安装KVM环境
+
+为宿主机自动安装KVM环境：
+
+```bash
+# Linux
+./kvm-create-go install -y -p "密码"
+
+# Windows
+.\kvm-create-go.exe install -y -p "密码"
+```
+
+### 本地操作
+
+如果您直接在KVM宿主机上运行本工具，可以使用本地模式：
+
+```bash
+# 本地创建虚拟机
+.\kvm-create-go.exe localcreate -I "192.168.10.132" -y
+
+# 本地删除虚拟机
+.\kvm-create-go.exe localdelete -I "192.168.10.132" -y
+```
 
 1. **准备参数文件**
    
@@ -182,44 +206,42 @@
 .\kvm-create-go.exe delete -y -p "密码" -l "192.168.10.100"
 ```
 
-### 安装KVM环境
-
-为宿主机自动安装KVM环境：
-
-```bash
-# Linux
-./kvm-create-go install -y -p "密码"
-
-# Windows
-.\kvm-create-go.exe install -y -p "密码"
-```
-
-### 本地操作
-
-如果您直接在KVM宿主机上运行本工具，可以使用本地模式：
-
-```bash
-# 本地创建虚拟机
-.\kvm-create-go.exe localcreate -I "192.168.10.132" -y
-
-# 本地删除虚拟机
-.\kvm-create-go.exe localdelete -I "192.168.10.132" -y
-```
 
 ### 执行Shell命令
 
-在多台主机上批量执行命令：
+在主机或虚拟机上执行命令：
 
 ```bash
-# 查看主机IP配置
-.\kvm-create-go.exe shell -c "ip a" -p "密码"
+# 在所有主机上执行命令
+.\kvm-create-go.exe shell -c "ip a"
 
-# 查看主机系统信息
-.\kvm-create-go.exe shell -c "cat /etc/os-release" -p "密码"
+# 在特定主机上执行命令
+.\kvm-create-go.exe shell -c "cat /etc/os-release" -t "192.168.10.100"
 
-# 查看虚拟机状态
-.\kvm-create-go.exe shell -c "virsh list --all" -p "密码"
+# 在特定虚拟机上执行命令
+.\kvm-create-go.exe shell -c "uname -a" -t "192.168.20.10" -T vm
+
+# 带过滤条件的命令
+.\kvm-create-go.exe shell -c "ip a" -f "inet"
+
+# 指定并发数量
+.\kvm-create-go.exe shell -c "df -h" -C 5
 ```
+
+常用参数：
+- `-c, --command`：要执行的shell命令（必需）
+- `-t, --target`：目标IP地址，可以是主机或虚拟机，多个IP用逗号分隔
+- `-T, --type`：目标类型，可选值：host(主机)、vm(虚拟机)、auto(自动检测，默认)
+- `-p, --password`：SSH密码
+- `-C, --concurrency`：并发执行数量
+- `-f, --filter`：过滤输出结果
+
+高级参数（使用--help查看）：
+- `--user`：SSH用户名
+- `--port`：SSH端口
+- `--secret`：使用SSH密钥认证
+- `--timeout`：命令执行超时时间
+- `--format`：输出格式（text/json/table）
 
 ### 查看统计信息
 

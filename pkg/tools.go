@@ -2,6 +2,7 @@ package utils
 
 import (
 	"bytes"
+	"context"
 	"crypto/md5"
 	"encoding/csv"
 	"encoding/hex"
@@ -1058,8 +1059,11 @@ func getPublicKeyAuth(keyPath string) (ssh.AuthMethod, error) {
 //   - string: 错误消息
 //   - error: 错误对象
 func GetSSHConect(host net.IP, user string, port int, password string, useKeyAuth bool) (*ssh.Client, string, error) {
+	logger.Log.Debugf("开始连接主机 %s:%d，用户名: %s, 认证方式: %s", host, port, user,
+		map[bool]string{true: "密钥", false: "密码"}[useKeyAuth])
+
 	config := &ssh.ClientConfig{
-		Timeout:         5 * time.Second, // 增加超时时间
+		Timeout:         10 * time.Second, // 增加超时时间到10秒
 		User:            user,
 		HostKeyCallback: ssh.InsecureIgnoreHostKey(), // 安全警告：生产环境应使用验证主机密钥的回调
 	}
@@ -1093,21 +1097,47 @@ func GetSSHConect(host net.IP, user string, port int, password string, useKeyAut
 			return nil, errMsg, err
 		}
 		config.Auth = []ssh.AuthMethod{keyAuth}
+		logger.Log.Debugf("使用密钥认证连接主机 %s，密钥路径: %s", host, sshKeyPath)
 	} else {
 		config.Auth = []ssh.AuthMethod{ssh.Password(password)}
+		logger.Log.Debugf("使用密码认证连接主机 %s", host)
 	}
 
-	// 建立SSH连接
-	addr := fmt.Sprintf("%s:%d", host, port)
-	sshClient, err := ssh.Dial("tcp", addr, config)
-	if err != nil {
+	// 添加连接超时控制
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+
+	// 创建错误通道
+	errorChan := make(chan error, 1)
+	clientChan := make(chan *ssh.Client, 1)
+
+	// 在goroutine中建立SSH连接
+	go func() {
+		// 建立SSH连接
+		addr := fmt.Sprintf("%s:%d", host, port)
+		logger.Log.Debugf("尝试连接到 %s", addr)
+		sshClient, err := ssh.Dial("tcp", addr, config)
+		if err != nil {
+			errorChan <- err
+			return
+		}
+		clientChan <- sshClient
+	}()
+
+	// 等待连接完成或超时
+	select {
+	case err := <-errorChan:
 		errMsg := fmt.Sprintf("主机 %s 连接失败: %v", host, err)
 		logger.Log.Error(errMsg)
 		return nil, errMsg, err
+	case sshClient := <-clientChan:
+		logger.Log.Infof("主机 %s 连接成功", host)
+		return sshClient, "", nil
+	case <-ctx.Done():
+		errMsg := fmt.Sprintf("连接主机 %s 超时 (15秒)", host)
+		logger.Log.Error(errMsg)
+		return nil, errMsg, fmt.Errorf("connection timeout")
 	}
-
-	logger.Log.Infof("主机 %s 连接成功", host)
-	return sshClient, "", nil
 }
 
 // GetSFTPClient 从SSH连接创建SFTP客户端

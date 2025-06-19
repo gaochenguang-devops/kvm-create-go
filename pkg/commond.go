@@ -16,6 +16,7 @@ import (
 
 	"github.com/olekukonko/tablewriter"
 	"github.com/sirupsen/logrus"
+	"golang.org/x/crypto/ssh"
 )
 
 // 命令执行结果结构体
@@ -55,11 +56,7 @@ func saveCommandHistory(host, command, output string, success bool) error {
 		status = "失败"
 	}
 
-	// 截断输出，避免日志文件过大
-	if len(output) > 1000 {
-		output = output[:500] + "... (输出被截断)"
-	}
-
+	// 不再截断输出，保存完整内容
 	entry := fmt.Sprintf("[%s] 主机: %s | 命令: %s | 状态: %s\n输出:\n%s\n\n",
 		timestamp, host, command, status, output)
 
@@ -143,7 +140,247 @@ func filterOutput(output, filter string) string {
 	return strings.Join(filteredLines, "\n")
 }
 
+// ExecuteVMCommand 在指定虚拟机上执行命令
+func ExecuteVMCommand(shellFlags *variable.Flags, command *variable.Commands) error {
+	// 如果用户没有指定超时，可以设置一个合理的默认值
+	if command.Timeout <= 0 {
+		command.Timeout = 60 // 默认60秒
+	}
+
+	// 创建任务统计对象
+	stats := &variable.TaskStats{
+		StartTime:     time.Now(),
+		TotalHosts:    0,
+		SuccessVMs:    0,
+		FailedVMs:     0,
+		SkippedVMs:    0,
+		Concurrency:   shellFlags.Concurrency,
+		BatchCreation: false,
+		HostsStats:    make([]variable.HostStats, 0),
+	}
+
+	// 解析目标虚拟机IP
+	vmIPs := strings.Split(command.Target, ",")
+	stats.TotalHosts = len(vmIPs)
+
+	var limitMaxNum = shellFlags.Concurrency
+	var chData = make(chan int, limitMaxNum)
+	var jobGroup sync.WaitGroup
+	var execErrors []string
+	var commandResults []CommandResult
+	var resultsMutex sync.Mutex
+
+	for _, vmIP := range vmIPs {
+		vmIP = strings.TrimSpace(vmIP)
+		if vmIP == "" {
+			continue
+		}
+
+		chData <- 1
+		jobGroup.Add(1)
+
+		// 创建统计信息
+		hostStat := variable.HostStats{
+			HostIP:     vmIP,
+			StartTime:  time.Now(),
+			TotalVMs:   1,
+			SuccessVMs: 0,
+			FailedVMs:  0,
+		}
+
+		// 创建虚拟机详细信息记录
+		vmDetail := variable.VMDetail{
+			Hostname:  "vm-command",
+			StartTime: time.Now(),
+			Command:   command.Command,
+		}
+
+		go func(vmIP string, hostStat *variable.HostStats, vmDetail *variable.VMDetail) {
+			defer func() {
+				<-chData
+				hostStat.EndTime = time.Now()
+				hostStat.Duration = hostStat.EndTime.Sub(hostStat.StartTime)
+
+				// 完成VM详细信息
+				vmDetail.EndTime = time.Now()
+				vmDetail.Duration = vmDetail.EndTime.Sub(vmDetail.StartTime)
+
+				// 添加VM详细信息到主机统计
+				hostStat.VMDetails = append(hostStat.VMDetails, *vmDetail)
+
+				stats.HostsStats = append(stats.HostsStats, *hostStat)
+				jobGroup.Done()
+			}()
+
+			result := CommandResult{
+				Host:      vmIP,
+				Command:   command.Command,
+				StartTime: time.Now(),
+			}
+
+			// 添加重试逻辑
+			var sshClient *ssh.Client
+			var connectMsg string
+			var connectErr error
+			maxRetries := 2
+			retryDelay := 3 * time.Second
+
+			for retry := 0; retry <= maxRetries; retry++ {
+				if retry > 0 {
+					logger.Log.Infof("重试 (%d/%d) 连接虚拟机 %s...", retry, maxRetries, vmIP)
+					time.Sleep(retryDelay)
+				}
+
+				// 设置更短的超时时间用于判断是否为虚拟机
+				sshClient, connectMsg, connectErr = GetSSHConect(net.ParseIP(vmIP), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+				if connectErr == nil {
+					break
+				}
+
+				// 如果不是超时错误，不需要重试
+				if !strings.Contains(connectMsg, "timeout") && !strings.Contains(connectMsg, "超时") {
+					logger.Log.Warnf("连接虚拟机 %s 失败，原因非超时，不再重试: %s", vmIP, connectMsg)
+					break
+				}
+
+				logger.Log.Warnf("连接虚拟机 %s 超时，将在 %v 后重试", vmIP, retryDelay)
+			}
+
+			if connectErr != nil {
+				logger.Log.Errorf("SSH连接虚拟机 %s 失败: %s", vmIP, connectMsg)
+				hostStat.FailedVMs++
+				stats.FailedVMs++
+				vmDetail.Status = "失败"
+				vmDetail.ErrorMsg = fmt.Sprintf("连接失败: %s", connectMsg)
+				execErrors = append(execErrors, fmt.Sprintf("虚拟机 %s 连接失败: %s", vmIP, connectMsg))
+
+				result.Error = fmt.Sprintf("连接失败: %s", connectMsg)
+				result.EndTime = time.Now()
+				result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+				resultsMutex.Lock()
+				commandResults = append(commandResults, result)
+				resultsMutex.Unlock()
+
+				return
+			}
+			defer sshClient.Close()
+
+			// 创建带超时的上下文
+			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(command.Timeout)*time.Second)
+			defer cancel()
+
+			// 使用通道实现超时控制
+			resultChan := make(chan struct {
+				output string
+				errMsg string
+				err    error
+			}, 1)
+
+			go func() {
+				output, errMsg, err := ExecCmdBySSH(sshClient, net.ParseIP(vmIP), command.Command)
+				resultChan <- struct {
+					output string
+					errMsg string
+					err    error
+				}{output, errMsg, err}
+			}()
+
+			var output string
+			var cmdErrMsg string
+			var cmdErr error
+
+			// 等待命令执行结果或超时
+			select {
+			case res := <-resultChan:
+				output, cmdErrMsg, cmdErr = res.output, res.errMsg, res.err
+				if cmdErr == nil && ctx.Err() != nil {
+					// 命令成功完成，但已经超时，记录为"延迟完成"而非失败
+					logger.Log.Warnf("命令执行超时但最终完成: %s", command.Command)
+					// 可以选择将此视为成功或特殊状态
+				}
+			case <-ctx.Done():
+				cmdErr = fmt.Errorf("命令执行超时（%d秒）", command.Timeout)
+				cmdErrMsg = "执行超时"
+			}
+
+			result.EndTime = time.Now()
+			result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+			if cmdErr != nil {
+				logger.Log.Errorf("虚拟机 %s 执行命令失败: %s", vmIP, cmdErrMsg)
+				hostStat.FailedVMs++
+				stats.FailedVMs++
+				vmDetail.Status = "失败"
+				vmDetail.ErrorMsg = cmdErrMsg
+				execErrors = append(execErrors, fmt.Sprintf("虚拟机 %s 执行命令失败: %s", vmIP, cmdErrMsg))
+
+				result.Error = cmdErrMsg
+				result.ExitCode = 1
+
+				// 保存命令历史
+				if command.SaveHistory {
+					saveCommandHistory(vmIP, command.Command, output, false)
+				}
+			} else {
+				// 应用过滤器
+				if command.Filter != "" {
+					output = filterOutput(output, command.Filter)
+				}
+
+				result.Output = output
+				result.ExitCode = 0
+
+				logger.WithFields(logrus.Fields{
+					"vm":       vmIP,
+					"command":  command.Command,
+					"duration": fmt.Sprintf("%.2fs", result.Duration),
+				}).Info("虚拟机命令执行成功")
+
+				hostStat.SuccessVMs++
+				stats.SuccessVMs++
+				vmDetail.Status = "成功"
+
+				// 保存命令历史
+				if command.SaveHistory {
+					saveCommandHistory(vmIP, command.Command, output, true)
+				}
+			}
+
+			resultsMutex.Lock()
+			commandResults = append(commandResults, result)
+			resultsMutex.Unlock()
+
+		}(vmIP, &hostStat, &vmDetail)
+	}
+
+	jobGroup.Wait()
+
+	// 更新统计信息
+	stats.EndTime = time.Now()
+	stats.Duration = stats.EndTime.Sub(stats.StartTime)
+
+	// 格式化并输出结果
+	formattedOutput := formatOutput(commandResults, command.Format)
+	fmt.Println(formattedOutput)
+
+	// 输出统计信息
+	logger.Log.Infof("虚拟机命令执行完成，总计 %d 台虚拟机，成功 %d 台，失败 %d 台，跳过 %d 台，总耗时 %.2f 秒",
+		stats.TotalHosts, stats.SuccessVMs, stats.FailedVMs, stats.SkippedVMs, stats.Duration.Seconds())
+
+	if len(execErrors) > 0 {
+		return fmt.Errorf("部分虚拟机执行命令失败: %s", strings.Join(execErrors, "; "))
+	}
+
+	return nil
+}
+
 func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, command *variable.Commands) error {
+	// 如果指定了虚拟机IP，优先在虚拟机上执行命令
+	if command.Target != "" {
+		return ExecuteVMCommand(shellFlags, command)
+	}
+
 	// 创建任务统计对象
 	stats := &variable.TaskStats{
 		StartTime:     time.Now(),
@@ -224,9 +461,35 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 					StartTime: time.Now(),
 				}
 
-				sshClient, connectMsg, connectErr := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+				// 添加重试逻辑
+				var sshClient *ssh.Client
+				var connectMsg string
+				var connectErr error
+				maxRetries := 2
+				retryDelay := 3 * time.Second
+
+				for retry := 0; retry <= maxRetries; retry++ {
+					if retry > 0 {
+						logger.Log.Infof("重试 (%d/%d) 连接主机 %s...", retry, maxRetries, host)
+						time.Sleep(retryDelay)
+					}
+
+					sshClient, connectMsg, connectErr = GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+					if connectErr == nil {
+						break
+					}
+
+					// 如果不是超时错误，不需要重试
+					if !strings.Contains(connectMsg, "timeout") && !strings.Contains(connectMsg, "超时") {
+						logger.Log.Warnf("连接主机 %s 失败，原因非超时，不再重试: %s", host, connectMsg)
+						break
+					}
+
+					logger.Log.Warnf("连接主机 %s 超时，将在 %v 后重试", host, retryDelay)
+				}
+
 				if connectErr != nil {
-					logger.Log.Errorf("ssh连接失败: %s", connectMsg)
+					logger.Log.Errorf("SSH连接主机 %s 失败: %s", host, connectMsg)
 					hostStat.FailedVMs++
 					stats.FailedVMs++
 					vmDetail.Status = "失败"
@@ -353,6 +616,11 @@ func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Fla
 }
 
 func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, command *variable.Commands) error {
+	// 如果指定了虚拟机IP，优先在虚拟机上执行命令
+	if command.Target != "" {
+		return ExecuteVMCommand(shellFlags, command)
+	}
+
 	// 创建任务统计对象
 	stats := &variable.TaskStats{
 		StartTime:     time.Now(),
@@ -417,9 +685,35 @@ func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags,
 				StartTime: time.Now(),
 			}
 
-			sshClient, connectMsg, connectErr := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+			// 添加重试逻辑
+			var sshClient *ssh.Client
+			var connectMsg string
+			var connectErr error
+			maxRetries := 2
+			retryDelay := 3 * time.Second
+
+			for retry := 0; retry <= maxRetries; retry++ {
+				if retry > 0 {
+					logger.Log.Infof("重试 (%d/%d) 连接主机 %s...", retry, maxRetries, host)
+					time.Sleep(retryDelay)
+				}
+
+				sshClient, connectMsg, connectErr = GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+				if connectErr == nil {
+					break
+				}
+
+				// 如果不是超时错误，不需要重试
+				if !strings.Contains(connectMsg, "timeout") && !strings.Contains(connectMsg, "超时") {
+					logger.Log.Warnf("连接主机 %s 失败，原因非超时，不再重试: %s", host, connectMsg)
+					break
+				}
+
+				logger.Log.Warnf("连接主机 %s 超时，将在 %v 后重试", host, retryDelay)
+			}
+
 			if connectErr != nil {
-				logger.Log.Errorf("ssh连接失败: %s", connectMsg)
+				logger.Log.Errorf("SSH连接主机 %s 失败: %s", host, connectMsg)
 				hostStat.FailedVMs++
 				stats.FailedVMs++
 				vmDetail.Status = "失败"

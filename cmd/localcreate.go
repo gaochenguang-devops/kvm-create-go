@@ -21,7 +21,7 @@ func LocalCreateCmd() *cobra.Command {
 		Long:  `本地安装虚拟机,不使用ssh.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误,命令示例:kvm-creatego localcreate -I 192.168.10.132 -y ")
+				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go localcreate -I 192.168.10.132 -y ")
 			}
 			return runLocalCreate(&localcreateFlags)
 		},
@@ -58,6 +58,6 @@ func runLocalCreate(localcreateFlags *variable.LocalFlags) error {
 		return nil
 	} else {
 		logger.Log.Error("本地创建必须指定本机管理网ip")
-		return fmt.Errorf("运行命令错误,命令示例:kvm-creatego localcreate -I 192.168.10.132 -y ")
+		return fmt.Errorf("运行命令错误,命令示例:kvm-create-go localcreate -I 192.168.10.132 -y ")
 	}
 }

@@ -708,9 +708,7 @@ func SysdiskExtend(sshclient *ssh.Client, host net.IP, dstsize int, dstfile stri
 		return msg, err
 	}
 	src_size, _ := strconv.Atoi(strings.TrimSuffix(RemoveNewLine(srcsize), "G"))
-	if err != nil {
-		return "", err
-	}
+
 	if dstsize <= src_size {
 		msg := fmt.Sprintf("%s,系统盘大小大于预期或相等，无需处理 大小：%d", host.String(), dstsize)
 		return msg, nil
