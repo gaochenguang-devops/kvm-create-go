@@ -4,8 +4,6 @@
 # 功能：设置主机名、密码、网络配置、挂载数据盘
 #
 
-# 严格模式，遇到未声明变量或命令返回非零值时退出
-set -eo pipefail
 
 # 定义常量
 LOG_FILE="/var/log/init.log"
@@ -495,75 +493,6 @@ set_console_ttyS0() {
     return 0
 }
 
-# 设置系统安全基线（可选）
-set_security_baseline() {
-    log "配置系统安全基线"
-    
-    # 配置SSH
-    if [[ -f /etc/ssh/sshd_config ]]; then
-        # 禁用root远程登录（可选）
-        # sed -i 's/^PermitRootLogin yes/PermitRootLogin no/' /etc/ssh/sshd_config
-        
-        # 禁用密码认证（如果使用密钥认证）
-        # sed -i 's/^PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config
-        
-        # 重启SSH服务
-        # systemctl restart sshd
-    fi
-    
-    # 配置防火墙
-    if command -v firewall-cmd >/dev/null 2>&1; then
-        # 启用防火墙并配置规则
-        # systemctl enable firewalld
-        # systemctl start firewalld
-        # firewall-cmd --permanent --add-service=ssh
-        # firewall-cmd --reload
-    fi
-    
-    # 禁用不需要的服务
-    # systemctl disable telnet
-    # systemctl disable rsh
-    
-    log "安全基线配置完成"
-    return 0
-}
-
-# 性能优化（可选）
-optimize_performance() {
-    log "配置系统性能优化"
-    
-    # 调整内核参数
-    cat > /etc/sysctl.d/99-performance.conf << EOF
-# 文件系统和I/O优化
-fs.file-max = 1000000
-vm.swappiness = 10
-vm.dirty_ratio = 40
-vm.dirty_background_ratio = 10
-
-# 网络优化
-net.core.somaxconn = 65535
-net.core.netdev_max_backlog = 262144
-net.ipv4.tcp_max_syn_backlog = 262144
-net.ipv4.tcp_syncookies = 1
-net.ipv4.tcp_tw_reuse = 1
-net.ipv4.tcp_fin_timeout = 15
-EOF
-    
-    # 应用优化
-    sysctl -p /etc/sysctl.d/99-performance.conf
-    
-    # 配置资源限制
-    cat > /etc/security/limits.d/90-nproc.conf << EOF
-*          soft    nproc     65535
-*          hard    nproc     65535
-*          soft    nofile    65535
-*          hard    nofile    65535
-EOF
-    
-    log "性能优化配置完成"
-    return 0
-}
-
 # 主程序
 main() {
     # 检查脚本是否已运行过
@@ -599,14 +528,6 @@ main() {
     # 挂载数据盘（注释掉，按需启用）
     # log "挂载数据盘..."
     # init_mount
-    
-    # 设置安全基线（注释掉，按需启用）
-    # log "设置安全基线..."
-    # set_security_baseline
-    
-    # 性能优化（注释掉，按需启用）
-    # log "性能优化..."
-    # optimize_performance
     
     # 设置控制台并重启
     log "设置控制台并重启..."
