@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// localinstallCmd represents the localinstall command
+// localcreateCmd represents the localcreate command
 func LocalCreateCmd() *cobra.Command {
 	localcreateFlags := variable.LocalFlags{}
 	var localcreateCmd = &cobra.Command{
@@ -21,32 +21,43 @@ func LocalCreateCmd() *cobra.Command {
 		Long:  `本地安装虚拟机,不使用ssh.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
-				return fmt.Errorf("运行命令错误,命令示例:kvm-creatego localcreate -y ")
+				return fmt.Errorf("运行命令错误,命令示例:kvm-creatego localcreate -I 192.168.10.132 -y ")
 			}
-			return run(&localcreateFlags)
+			return runLocalCreate(&localcreateFlags)
 		},
 	}
 	localcreateCmd.Flags().StringVarP(&localcreateFlags.Ip, "IP", "I", "", "指定宿主机管理网ip")
 	localcreateCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "是否开始本地安装虚拟机。默认False")
-	return localcreateCmd
+	localcreateCmd.Flags().BoolVarP(&localcreateFlags.Force, "force", "F", false, "强制创建虚拟机，即使存在冲突")
 
+	// 标记必需的参数
+	localcreateCmd.MarkFlagRequired("IP")
+
+	return localcreateCmd
 }
 
-func run(localcreateFlags *variable.LocalFlags) error {
-	//获取pms
+func runLocalCreate(localcreateFlags *variable.LocalFlags) error {
+	// 获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {
 		logger.Log.Error(err)
 		return err
 	}
+
+	// 检查操作系统镜像是否存在
 	utils.CheckUniqueOsMirrors(pms, variable.OsMap)
-	//指定主机ip参数不为空
+
+	// 指定主机ip参数不为空
 	if len(localcreateFlags.Ip) != 0 {
-		//单台创建
-		utils.LocalCreate(pms, localcreateFlags)
+		// 执行本地创建
+		err = utils.LocalCreate(pms, localcreateFlags)
+		if err != nil {
+			logger.Log.WithError(err).Error("本地创建虚拟机失败")
+			return err
+		}
+		return nil
 	} else {
 		logger.Log.Error("本地创建必须指定本机管理网ip")
-		return fmt.Errorf("运行命令错误,命令示例:kvm-creatego create -I 192.168.10.132 -y ")
+		return fmt.Errorf("运行命令错误,命令示例:kvm-creatego localcreate -I 192.168.10.132 -y ")
 	}
-	return err
 }

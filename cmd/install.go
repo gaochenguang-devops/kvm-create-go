@@ -12,32 +12,39 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// runCmd represents the run command
+// installCmd represents the install command
 func InstallCmd() *cobra.Command {
 	installFlags := variable.Flags{}
 	var installCmd = &cobra.Command{
 		Use:   "install",
 		Short: "安装kvm包",
-		Long:  `预先安装kvm虚拟化包.`,
+		Long:  `预先安装kvm虚拟化包，包括qemu、libvirt等组件.`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误，命令示例： kvm-create-go install -y -u root -p 1")
 			}
-			pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
-			if err != nil {
-				logger.Log.Error(err)
-			} else {
-				utils.InstallPackage(pms, &installFlags)
-			}
-			return nil
+			return runInstall(&installFlags)
 		},
 	}
 	installCmd.Flags().StringVarP(&installFlags.User, "user", "u", "root", "ssh用户名")
 	installCmd.Flags().StringVarP(&installFlags.Password, "password", "p", "1", "ssh密码")
 	installCmd.Flags().IntVarP(&installFlags.Port, "port", "P", 22, "ssh端口")
 	installCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "是否开始安装虚拟化环境。默认False")
-	installCmd.Flags().IntVarP(&installFlags.Concurrency, "concurrency", "f", 1, "指定host并发数,默认为1")
-	installCmd.Flags().BoolVarP(&installFlags.Sf, "Secret", "s", false, "是否免密执行,默认false")
+	installCmd.Flags().IntVarP(&installFlags.Concurrency, "concurrency", "c", 1, "指定host并发数，默认为1")
+	installCmd.Flags().BoolVarP(&installFlags.Sf, "Secret", "s", false, "是否免密执行，默认false")
+	installCmd.Flags().StringVarP(&installFlags.Hosts, "limit", "l", "", "指定单台或多台主机安装，多台用逗号分隔")
 
 	return installCmd
+}
+
+func runInstall(installFlags *variable.Flags) error {
+	// 获取pms
+	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
+	if err != nil {
+		logger.Log.WithError(err).Error("读取配置文件失败")
+		return err
+	}
+
+	// 执行安装
+	return utils.InstallPackage(pms, installFlags)
 }

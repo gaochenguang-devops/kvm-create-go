@@ -14,7 +14,10 @@ import (
 type rootOpts struct {
 	cfgFile     string
 	debugModeOn bool
-	// logToFile   bool
+	logToJSON   bool
+	logDir      string
+	logFile     string
+	logRotate   bool
 }
 
 var rootOpt rootOpts
@@ -35,9 +38,13 @@ func Execute() {
 
 func init() {
 	cobra.OnInitialize(initConfig)
-	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd(), ShellCmd(), LocalCreateCmd(), LocalDeleteCmd())
+	rootCmd.AddCommand(VersionCmd(), RunCmd(), DelCmd(), InstallCmd(), ShellCmd(), LocalCreateCmd(), LocalDeleteCmd(), StatsCmd(), CheckCmd())
 	rootCmd.PersistentFlags().StringVar(&rootOpt.cfgFile, "config", "", "config file (default is ./parameter.xlsx)")
 	rootCmd.PersistentFlags().BoolVarP(&rootOpt.debugModeOn, "debug", "d", false, "turn on debug mode")
+	rootCmd.PersistentFlags().BoolVar(&rootOpt.logToJSON, "json-log", false, "output logs in JSON format")
+	rootCmd.PersistentFlags().StringVar(&rootOpt.logDir, "log-dir", "log", "directory to store log files")
+	rootCmd.PersistentFlags().StringVar(&rootOpt.logFile, "log-file", "app", "base name for log files")
+	rootCmd.PersistentFlags().BoolVar(&rootOpt.logRotate, "log-rotate", true, "enable log rotation by date")
 }
 func initConfig() {
 	if rootOpt.cfgFile == "" {
@@ -45,8 +52,14 @@ func initConfig() {
 		rootOpt.cfgFile = "./parameter.xlsx"
 	}
 	if err := logger.Init(logger.LogOptions{
-		Verbose: rootOpt.debugModeOn,
+		Verbose:        rootOpt.debugModeOn,
+		LogDir:         rootOpt.logDir,
+		LogFilename:    rootOpt.logFile,
+		EnableRotation: rootOpt.logRotate,
+		JSONFormat:     rootOpt.logToJSON,
+		FileLevel:      logger.DebugLevel,
 	}); err != nil {
 		panic(fmt.Sprintf("failed to init logger: %v\n", err))
 	}
+
 }

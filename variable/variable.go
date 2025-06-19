@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 	"vm/logger"
 )
 
@@ -40,14 +41,20 @@ type Flags struct {
 	Hosts       string
 	Concurrency int
 	Sf          bool
+	Force       bool // 强制创建，即使存在冲突
 }
 
 type LocalFlags struct {
-	Ip string
+	Ip    string
+	Force bool // 强制创建，即使存在冲突
 }
 
 type Commands struct {
-	Command string
+	Command     string
+	Timeout     int    // 命令执行超时时间(秒)
+	Format      string // 输出格式: text, json, table
+	Filter      string // 过滤输出结果(grep)
+	SaveHistory bool   // 是否保存命令历史
 }
 
 const X86_tem = `{{if contains .Os "arm"}}
@@ -56,8 +63,8 @@ const X86_tem = `{{if contains .Os "arm"}}
     <vcpu>{{.Cpu}}</vcpu>
     <memory>{{.Mem}}</memory>
     <os>
-	    <type arch='aarch64' machine='virt-4.1'>hvm</type>
-		<loader readonly='yes' type='pflash'>/usr/share/edk2-armvirt/aarch64/QEMU_CODE.fd</loader>
+        <type arch='aarch64' machine='virt-4.1'>hvm</type>
+        <loader readonly='yes' type='pflash'>/usr/share/edk2-armvirt/aarch64/QEMU_CODE.fd</loader>
         <boot dev='hd'/>
     </os>
     <cpu mode='host-passthrough' check='none'/>
@@ -65,7 +72,7 @@ const X86_tem = `{{if contains .Os "arm"}}
         <emulator>/usr/libexec/qemu-kvm</emulator>
         <disk type='file' device='disk'>
             <source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
-            <target dev='sda' bus='scsi'/>
+            <target dev='vda'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
         <disk type='file' device='cdrom'>
@@ -74,83 +81,91 @@ const X86_tem = `{{if contains .Os "arm"}}
             <readonly/>
             <driver name='qemu' type='raw'/>
         </disk>
-		{{if .Data_disk}}
+        {{if .Data_disk}}
         <disk type='file' device='disk'>
             <source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
-            <target dev='sdb' bus='scsi'/>
+            <target dev='vdb'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
-		{{end}}
-        {{range .Ip}}<interface type='bridge'>
-			<source bridge='br{{.Vlan}}'/>
-			<mac address='{{.Mac}}'/>
-			<model type='virtio'/>
-        </interface>{{end}}
-	    <serial type='pty'><target port='0'/></serial>
-	    <console type='pty'><target type='serial' port='0'/></console>
+        {{end}}
         <controller type='scsi' index='0' model='virtio-scsi'/>
         <controller type='usb' model='qemu-xhci'/>
         <input type='tablet' bus='usb'/>
-		<input type='keyboard' bus='usb'/>
-        <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
+        <input type='keyboard' bus='usb'/>
+        {{range .Ip}}<interface type='bridge'>
+            <source bridge='br{{.Vlan}}'/>
+            <mac address='{{.Mac}}'/>
+            <model type='virtio'/>
+        </interface>{{end}}
+        <serial type='pty'><target port='0'/></serial>
+        <console type='pty'><target type='serial' port='0'/></console>
+        <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gly_#9uzh'/>
+        <target port='0'/>
+        </serial>
+        <console type='pty'>
+            <target type='serial' port='0'/>
+        </console>
     </devices>
-	<features>
+    <features>
         <acpi/>
     </features>
-    <clock offset='localtime'/>	   
+    <clock offset='localtime'/>
 </domain>
  {{else}}
-	<domain type='kvm'>
-	<name>{{.Hostname}}</name>
-	<vcpu>{{.Cpu}}</vcpu>
-	<memory>{{.Mem}}</memory>
-	<os>
-		<type arch='x86_64'>hvm</type>
-		<boot dev='hd'/>
-	</os>
-	<cpu mode='host-passthrough' check='none'/>
-	<devices>
-		<emulator>/usr/libexec/qemu-kvm</emulator>
-		<disk type='file' device='disk'>
-			<source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
-			<target dev='vda'/>
-			<driver name='qemu' type='qcow2' cache='none'/>
-		</disk>
-		<disk type='file' device='cdrom'>
-			<source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
-			<target dev='hdc'/>
-			<readonly/>
-			<driver name='qemu' type='raw'/>
-		</disk>
-		{{if .Data_disk}}
-		<disk type='file' device='disk'>
-			<source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
-			<target dev='vdb'/>
-			<driver name='qemu' type='qcow2' cache='none'/>
-		</disk>
-		{{end}}
-		<controller type='scsi' index='0' model='virtio-scsi'>
-			<address type='pci' domain='0x0000' bus='0x00' slot='0x09' function='0x0'/>
-		</controller>
-		{{range .Ip}}<interface type='bridge'>
-			<source bridge='br{{.Vlan}}'/>
-			<mac address='{{.Mac}}'/>
-         	<model type='virtio'/>
-		</interface>{{end}}
-		<graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
-		<input type='tablet' bus='usb'/>
-		<serial type='pty'>
-		<target port='0'/>
-		</serial>
-		<console type='pty'>
-			<target type='serial' port='0'/>
-		</console>
-	</devices>
-	<features>
-		<acpi/>
-	</features>
-	<clock offset='localtime'/>
-	</domain>
+<domain type='kvm'>
+    <name>{{.Hostname}}</name>
+    <vcpu>{{.Cpu}}</vcpu>
+    <cputune>
+        <shares>16384</shares>
+    </cputune>
+    <memory>{{.Mem}}</memory>
+    <os>
+        <type arch='x86_64'>hvm</type>
+        <boot dev='hd'/>
+    </os>
+    <cpu mode='host-passthrough' check='none'/>
+    <devices>
+        <emulator>/usr/libexec/qemu-kvm</emulator>
+        <disk type='file' device='disk'>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
+            <target dev='vda'/>
+            <driver name='qemu' type='qcow2' cache='none'/>
+        </disk>
+        <disk type='file' device='cdrom'>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
+            <target dev='hdc'/>
+            <readonly/>
+            <driver name='qemu' type='raw'/>
+        </disk>
+        {{if .Data_disk}}
+        <disk type='file' device='disk'>
+            <source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
+            <target dev='vdb'/>
+            <driver name='qemu' type='qcow2' cache='none'/>
+        </disk>
+        {{end}}
+        <controller type='scsi' index='0' model='virtio-scsi'>
+            <address type='pci' domain='0x0000' bus='0x00' slot='0x09' function='0x0'/>
+        </controller>
+        {{range .Ip}}<interface type='bridge'>
+            <source bridge='br{{.Vlan}}'/>
+            <mac address='{{.Mac}}'/>
+        <model type='virtio'/>
+        </interface>{{end}}
+        <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
+        <input type='tablet' bus='usb'/>
+        <serial type='pty'>
+            <target port='0'/>
+        </serial>
+        <console type='pty'>
+            <target type='serial' port='0'/>
+        </console>
+    </devices>
+    <features>
+        <acpi/>
+    </features>
+    <clock offset='localtime'/>
+</domain>
 {{end}}
 `
 const Net_tem = `HOSTNAME={{.Hostname}}{{range $index,$item:= .Ip}}
@@ -184,6 +199,60 @@ var Init_sh string
 type Infoall struct {
 	Sucess []string
 	Failed []string
+}
+
+// HostStats 存储单个主机的虚拟机创建统计数据
+type HostStats struct {
+	HostIP     string        // 主机IP地址
+	Hostname   string        // 主机名称
+	CPUInfo    string        // CPU信息
+	MemInfo    string        // 内存信息
+	OSInfo     string        // 操作系统信息
+	KVMVersion string        // KVM版本
+	TotalVMs   int           // 主机上创建的虚拟机总数
+	SuccessVMs int           // 成功创建的虚拟机数
+	FailedVMs  int           // 创建失败的虚拟机数
+	SkippedVMs int           // 跳过创建的虚拟机数
+	StartTime  time.Time     // 创建开始时间
+	EndTime    time.Time     // 创建结束时间
+	Duration   time.Duration // 创建耗时
+	VMDetails  []VMDetail    // 虚拟机详细信息
+}
+
+// VMDetail 存储单个虚拟机的详细信息
+type VMDetail struct {
+	Hostname    string        // 虚拟机主机名
+	OS          string        // 操作系统类型
+	CPU         int           // CPU核心数
+	Memory      int           // 内存大小(MB)
+	OSDisk      int           // 系统盘大小(GB)
+	DataDisk    int           // 数据盘大小(GB)
+	IPAddresses []Ip          // IP地址信息
+	Status      string        // 创建状态：成功/失败/跳过
+	ErrorMsg    string        // 错误信息(如果有)
+	StartTime   time.Time     // 创建开始时间
+	EndTime     time.Time     // 创建结束时间
+	Duration    time.Duration // 创建耗时
+	Command     string        // 执行的命令(shell命令执行时使用)
+}
+
+// TaskStats 存储整个创建任务的统计数据
+type TaskStats struct {
+	StartTime       time.Time     // 任务开始时间
+	EndTime         time.Time     // 任务结束时间
+	Duration        time.Duration // 任务总耗时
+	TotalHosts      int           // 总主机数
+	TotalVMs        int           // 总虚拟机数
+	SuccessVMs      int           // 成功创建的虚拟机数
+	FailedVMs       int           // 创建失败的虚拟机数
+	SkippedVMs      int           // 跳过创建的虚拟机数
+	ResourceCPU     int           // 分配的总CPU核心数
+	ResourceMem     int           // 分配的总内存(MB)
+	Concurrency     int           // 并发数(批量创建时)
+	BatchCreation   bool          // 是否为批量创建
+	HostsStats      []HostStats   // 各主机的统计数据
+	ConflictChecked bool          // 是否进行了冲突检查
+	Conflicts       []string      // 检测到的冲突信息
 }
 
 var Info Infoall

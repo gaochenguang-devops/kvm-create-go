@@ -12,7 +12,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// localinstallCmd represents the localinstall command
+// localdeleteCmd represents the localdelete command
 func LocalDeleteCmd() *cobra.Command {
 	localDeleteFlags := variable.LocalFlags{}
 	var localDeleteCmd = &cobra.Command{
@@ -23,29 +23,38 @@ func LocalDeleteCmd() *cobra.Command {
 			if !Ok {
 				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go localdelete -I 192.168.10.132 -y ")
 			}
-			return delete(&localDeleteFlags)
+			return runLocalDelete(&localDeleteFlags)
 		},
 	}
 	localDeleteCmd.Flags().StringVarP(&localDeleteFlags.Ip, "IP", "I", "", "指定宿主机管理网ip")
 	localDeleteCmd.Flags().BoolVarP(&Ok, "verify", "y", false, "是否开始本地删除虚拟机。默认False")
-	return localDeleteCmd
+	localDeleteCmd.Flags().BoolVarP(&localDeleteFlags.Force, "force", "F", false, "强制删除虚拟机，即使存在错误")
 
+	// 标记必需的参数
+	localDeleteCmd.MarkFlagRequired("IP")
+
+	return localDeleteCmd
 }
 
-func delete(localDeleteFlags *variable.LocalFlags) error {
-	//获取pms
+func runLocalDelete(localDeleteFlags *variable.LocalFlags) error {
+	// 获取pms
 	pms, err := utils.ObtainVmFromExcel(rootOpt.cfgFile)
 	if err != nil {
 		logger.Log.Error(err)
 		return err
 	}
-	//指定主机ip参数不为空
+
+	// 指定主机ip参数不为空
 	if len(localDeleteFlags.Ip) != 0 {
-		//单台创建
-		utils.LocalDelete(pms, localDeleteFlags)
+		// 执行本地删除
+		err = utils.LocalDelete(pms, localDeleteFlags)
+		if err != nil {
+			logger.Log.WithError(err).Error("本地删除虚拟机失败")
+			return err
+		}
+		return nil
 	} else {
-		logger.Log.Panic("本地删除必须指定本机管理网ip")
-		return fmt.Errorf("运行命令错误,命令示例:kvm-Deletego delete -I 192.168.10.132 -y ")
+		logger.Log.Error("本地删除必须指定本机管理网ip")
+		return fmt.Errorf("运行命令错误,命令示例:kvm-create-go localdelete -I 192.168.10.132 -y ")
 	}
-	return err
 }

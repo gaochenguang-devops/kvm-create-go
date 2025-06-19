@@ -1,81 +1,541 @@
 package utils
 
 import (
+	"bufio"
+	"context"
+	"encoding/json"
 	"fmt"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 	"vm/logger"
 	"vm/variable"
+
+	"github.com/olekukonko/tablewriter"
+	"github.com/sirupsen/logrus"
 )
 
-func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, commond *variable.Commands) {
+// 命令执行结果结构体
+type CommandResult struct {
+	Host      string    `json:"host"`
+	Command   string    `json:"command"`
+	Output    string    `json:"output"`
+	ExitCode  int       `json:"exit_code"`
+	Error     string    `json:"error,omitempty"`
+	StartTime time.Time `json:"start_time"`
+	EndTime   time.Time `json:"end_time"`
+	Duration  float64   `json:"duration_seconds"`
+}
+
+// 保存命令历史记录
+func saveCommandHistory(host, command, output string, success bool) error {
+	historyDir := filepath.Join("log", "command_history")
+	if err := os.MkdirAll(historyDir, 0755); err != nil {
+		return err
+	}
+
+	// 创建以日期命名的历史记录文件
+	today := time.Now().Format("2006-01-02")
+	historyFile := filepath.Join(historyDir, fmt.Sprintf("history_%s.log", today))
+
+	// 打开文件用于追加
+	f, err := os.OpenFile(historyFile, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return err
+	}
+	defer f.Close()
+
+	// 记录命令执行信息
+	timestamp := time.Now().Format("2006-01-02 15:04:05")
+	status := "成功"
+	if !success {
+		status = "失败"
+	}
+
+	// 截断输出，避免日志文件过大
+	if len(output) > 1000 {
+		output = output[:500] + "... (输出被截断)"
+	}
+
+	entry := fmt.Sprintf("[%s] 主机: %s | 命令: %s | 状态: %s\n输出:\n%s\n\n",
+		timestamp, host, command, status, output)
+
+	_, err = f.WriteString(entry)
+	return err
+}
+
+// 格式化输出结果
+func formatOutput(results []CommandResult, format string) string {
+	switch format {
+	case "json":
+		jsonData, err := json.MarshalIndent(results, "", "  ")
+		if err != nil {
+			return fmt.Sprintf("格式化为JSON失败: %v", err)
+		}
+		return string(jsonData)
+
+	case "table":
+		var output strings.Builder
+		table := tablewriter.NewWriter(&output)
+		// 设置表头
+		table.Header([]string{"主机", "命令", "状态", "耗时(秒)", "输出"})
+
+		for _, result := range results {
+			status := "成功"
+			if result.Error != "" {
+				status = "失败: " + result.Error
+			}
+
+			// 截断输出以适应表格
+			outputText := result.Output
+			if len(outputText) > 50 {
+				outputText = outputText[:47] + "..."
+			}
+
+			table.Append([]string{
+				result.Host,
+				result.Command,
+				status,
+				fmt.Sprintf("%.2f", result.Duration),
+				outputText,
+			})
+		}
+		table.Render()
+		return output.String()
+
+	default: // text
+		var output strings.Builder
+		for _, result := range results {
+			output.WriteString(fmt.Sprintf("主机: [%s], 命令: [%s], 耗时: %.2f秒\n",
+				result.Host, result.Command, result.Duration))
+
+			if result.Error != "" {
+				output.WriteString(fmt.Sprintf("错误: %s\n", result.Error))
+			} else {
+				output.WriteString("输出:\n" + result.Output + "\n")
+			}
+			output.WriteString("\n")
+		}
+		return output.String()
+	}
+}
+
+// 过滤命令输出
+func filterOutput(output, filter string) string {
+	if filter == "" {
+		return output
+	}
+
+	var filteredLines []string
+	scanner := strings.NewReader(output)
+	buf := bufio.NewScanner(scanner)
+
+	for buf.Scan() {
+		line := buf.Text()
+		if strings.Contains(line, filter) {
+			filteredLines = append(filteredLines, line)
+		}
+	}
+
+	return strings.Join(filteredLines, "\n")
+}
+
+func SingleExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, command *variable.Commands) error {
+	// 创建任务统计对象
+	stats := &variable.TaskStats{
+		StartTime:     time.Now(),
+		TotalHosts:    0,
+		SuccessVMs:    0,
+		FailedVMs:     0,
+		SkippedVMs:    0,
+		Concurrency:   shellFlags.Concurrency,
+		BatchCreation: false,
+		HostsStats:    make([]variable.HostStats, 0),
+	}
+
 	info, err := TransferToIPList(shellFlags.Hosts)
 	if err != nil {
 		logger.Log.Error("请检查输入ip规范")
-		logger.Log.Panic(err)
+		return err
 	}
 	normal, abor := ValidateIPStr(info)
 	if len(abor) != 0 {
-		logger.Log.Panicf("IP: %s 输入异常", abor)
+		return fmt.Errorf("IP: %s 输入异常", abor)
 	} else {
 		logger.Log.Debugf("%s: 校验通过", normal)
 	}
+
 	hosts := strings.Split(info, ",")
+	stats.TotalHosts = len(hosts)
+
 	var limitMaxNum = shellFlags.Concurrency
 	var chData = make(chan int, limitMaxNum)
 	var jobGroup sync.WaitGroup
+	var execErrors []string
+	var commandResults []CommandResult
+	var resultsMutex sync.Mutex
+
 	for _, host := range hosts {
 		if _, ok := pms[host]; ok {
 			chData <- 1
 			jobGroup.Add(1)
+
+			// 创建主机统计信息
+			hostStat := variable.HostStats{
+				HostIP:     host,
+				StartTime:  time.Now(),
+				TotalVMs:   1, // 执行一个命令算作一个VM
+				SuccessVMs: 0,
+				FailedVMs:  0,
+				SkippedVMs: 0,
+			}
+
+			// 创建虚拟机详细信息记录 - 用于保存命令执行结果
+			vmDetail := variable.VMDetail{
+				Hostname:  "shell-command",
+				StartTime: time.Now(),
+				Command:   command.Command, // 保存执行的命令
+			}
+
 			//创建ssh连接
-			go func(host string) {
-				ssh_client, msg, err := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
-				if err != nil {
-					logger.Log.Panicf("ssh连接失败: %s", msg)
+			go func(host string, hostStat *variable.HostStats, vmDetail *variable.VMDetail) {
+				defer func() {
+					<-chData
+					hostStat.EndTime = time.Now()
+					hostStat.Duration = hostStat.EndTime.Sub(hostStat.StartTime)
+
+					// 完成VM详细信息
+					vmDetail.EndTime = time.Now()
+					vmDetail.Duration = vmDetail.EndTime.Sub(vmDetail.StartTime)
+
+					// 添加VM详细信息到主机统计
+					hostStat.VMDetails = append(hostStat.VMDetails, *vmDetail)
+
+					stats.HostsStats = append(stats.HostsStats, *hostStat)
+					jobGroup.Done()
+				}()
+
+				result := CommandResult{
+					Host:      host,
+					Command:   command.Command,
+					StartTime: time.Now(),
 				}
-				defer ssh_client.Close()
-				info, msg, err := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
-				if err != nil {
-					logger.Log.Panicf(msg)
+
+				sshClient, connectMsg, connectErr := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+				if connectErr != nil {
+					logger.Log.Errorf("ssh连接失败: %s", connectMsg)
+					hostStat.FailedVMs++
+					stats.FailedVMs++
+					vmDetail.Status = "失败"
+					vmDetail.ErrorMsg = fmt.Sprintf("连接失败: %s", connectMsg)
+					execErrors = append(execErrors, fmt.Sprintf("主机 %s 连接失败: %s", host, connectMsg))
+
+					result.Error = fmt.Sprintf("连接失败: %s", connectMsg)
+					result.EndTime = time.Now()
+					result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+					resultsMutex.Lock()
+					commandResults = append(commandResults, result)
+					resultsMutex.Unlock()
+
+					return
 				}
-				fmt.Printf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info)
-				logger.Log.Debugf(fmt.Sprintf("主机: %s,执行命令:  %s,命令输出：\n %s\n", host, commond.Command, info))
-				<-chData
-				defer jobGroup.Done()
-			}(host)
+				defer sshClient.Close()
+
+				// 创建带超时的上下文
+				ctx, cancel := context.WithTimeout(context.Background(), time.Duration(command.Timeout)*time.Second)
+				defer cancel()
+
+				// 使用通道实现超时控制
+				resultChan := make(chan struct {
+					output string
+					errMsg string
+					err    error
+				}, 1)
+
+				go func() {
+					output, errMsg, err := ExecCmdBySSH(sshClient, net.ParseIP(host), command.Command)
+					resultChan <- struct {
+						output string
+						errMsg string
+						err    error
+					}{output, errMsg, err}
+				}()
+
+				var output string
+				var cmdErrMsg string
+				var cmdErr error
+
+				// 等待命令执行结果或超时
+				select {
+				case res := <-resultChan:
+					output, cmdErrMsg, cmdErr = res.output, res.errMsg, res.err
+				case <-ctx.Done():
+					cmdErr = fmt.Errorf("命令执行超时（%d秒）", command.Timeout)
+					cmdErrMsg = "执行超时"
+				}
+
+				result.EndTime = time.Now()
+				result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+				if cmdErr != nil {
+					logger.Log.Errorf("主机 %s 执行命令失败: %s", host, cmdErrMsg)
+					hostStat.FailedVMs++
+					stats.FailedVMs++
+					vmDetail.Status = "失败"
+					vmDetail.ErrorMsg = cmdErrMsg
+					execErrors = append(execErrors, fmt.Sprintf("主机 %s 执行命令失败: %s", host, cmdErrMsg))
+
+					result.Error = cmdErrMsg
+					result.ExitCode = 1
+
+					// 保存命令历史
+					if command.SaveHistory {
+						saveCommandHistory(host, command.Command, output, false)
+					}
+				} else {
+					// 应用过滤器
+					if command.Filter != "" {
+						output = filterOutput(output, command.Filter)
+					}
+
+					result.Output = output
+					result.ExitCode = 0
+
+					logger.WithFields(logrus.Fields{
+						"host":     host,
+						"command":  command.Command,
+						"duration": fmt.Sprintf("%.2fs", result.Duration),
+					}).Info("命令执行成功")
+
+					hostStat.SuccessVMs++
+					stats.SuccessVMs++
+					vmDetail.Status = "成功"
+
+					// 保存命令历史
+					if command.SaveHistory {
+						saveCommandHistory(host, command.Command, output, true)
+					}
+				}
+
+				resultsMutex.Lock()
+				commandResults = append(commandResults, result)
+				resultsMutex.Unlock()
+
+			}(host, &hostStat, &vmDetail)
 		} else {
 			logger.Log.Warnf("物理机： %s,不在parameter.xlsx清单中的宿主机中 ", host)
+			stats.SkippedVMs++
 		}
 	}
 	jobGroup.Wait()
 
+	// 更新统计信息
+	stats.EndTime = time.Now()
+	stats.Duration = stats.EndTime.Sub(stats.StartTime)
+
+	// 格式化并输出结果
+	formattedOutput := formatOutput(commandResults, command.Format)
+	fmt.Println(formattedOutput)
+
+	// 输出统计信息
+	logger.Log.Infof("命令执行完成，总计 %d 台主机，成功 %d 台，失败 %d 台，跳过 %d 台，总耗时 %.2f 秒",
+		stats.TotalHosts, stats.SuccessVMs, stats.FailedVMs, stats.SkippedVMs, stats.Duration.Seconds())
+
+	if len(execErrors) > 0 {
+		return fmt.Errorf("部分主机执行命令失败: %s", strings.Join(execErrors, "; "))
+	}
+
+	return nil
 }
 
-func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, commond *variable.Commands) {
+func AllExecuteCommand(pms map[string][]variable.Vm, shellFlags *variable.Flags, command *variable.Commands) error {
+	// 创建任务统计对象
+	stats := &variable.TaskStats{
+		StartTime:     time.Now(),
+		TotalHosts:    len(pms),
+		SuccessVMs:    0,
+		FailedVMs:     0,
+		SkippedVMs:    0,
+		Concurrency:   shellFlags.Concurrency,
+		BatchCreation: true,
+		HostsStats:    make([]variable.HostStats, 0),
+	}
+
 	var limitMaxNum = shellFlags.Concurrency
 	var chData = make(chan int, limitMaxNum)
 	var jobGroup sync.WaitGroup
+	var execErrors []string
+	var commandResults []CommandResult
+	var resultsMutex sync.Mutex
+
 	for host := range pms {
 		chData <- 1
 		jobGroup.Add(1)
-		//匿名函数执行命令
-		go func(host string) {
-			ssh_client, msg, err := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
-			if err != nil {
-				logger.Log.Panicf("ssh连接失败: %s", msg)
-			}
-			defer ssh_client.Close()
-			info, msg, _ := ExecCmdBySSH(ssh_client, net.ParseIP(host), commond.Command)
-			if err != nil {
-				logger.Log.Panicf(msg)
-			}
-			fmt.Printf(" 主机: [%s],执行命令: [ %s ] ,命令输出: \n %s\n", host, commond.Command, info)
-			<-chData
-			defer jobGroup.Done()
-		}(host)
 
+		// 创建主机统计信息
+		hostStat := variable.HostStats{
+			HostIP:     host,
+			StartTime:  time.Now(),
+			TotalVMs:   1, // 执行一个命令算作一个VM
+			SuccessVMs: 0,
+			FailedVMs:  0,
+			SkippedVMs: 0,
+		}
+
+		// 创建虚拟机详细信息记录 - 用于保存命令执行结果
+		vmDetail := variable.VMDetail{
+			Hostname:  "shell-command",
+			StartTime: time.Now(),
+			Command:   command.Command, // 保存执行的命令
+		}
+
+		//匿名函数执行命令
+		go func(host string, hostStat *variable.HostStats, vmDetail *variable.VMDetail) {
+			defer func() {
+				<-chData
+				hostStat.EndTime = time.Now()
+				hostStat.Duration = hostStat.EndTime.Sub(hostStat.StartTime)
+
+				// 完成VM详细信息
+				vmDetail.EndTime = time.Now()
+				vmDetail.Duration = vmDetail.EndTime.Sub(vmDetail.StartTime)
+
+				// 添加VM详细信息到主机统计
+				hostStat.VMDetails = append(hostStat.VMDetails, *vmDetail)
+
+				stats.HostsStats = append(stats.HostsStats, *hostStat)
+				jobGroup.Done()
+			}()
+
+			result := CommandResult{
+				Host:      host,
+				Command:   command.Command,
+				StartTime: time.Now(),
+			}
+
+			sshClient, connectMsg, connectErr := GetSSHConect(net.ParseIP(host), shellFlags.User, shellFlags.Port, shellFlags.Password, shellFlags.Sf)
+			if connectErr != nil {
+				logger.Log.Errorf("ssh连接失败: %s", connectMsg)
+				hostStat.FailedVMs++
+				stats.FailedVMs++
+				vmDetail.Status = "失败"
+				vmDetail.ErrorMsg = fmt.Sprintf("连接失败: %s", connectMsg)
+				execErrors = append(execErrors, fmt.Sprintf("主机 %s 连接失败: %s", host, connectMsg))
+
+				result.Error = fmt.Sprintf("连接失败: %s", connectMsg)
+				result.EndTime = time.Now()
+				result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+				resultsMutex.Lock()
+				commandResults = append(commandResults, result)
+				resultsMutex.Unlock()
+
+				return
+			}
+			defer sshClient.Close()
+
+			// 创建带超时的上下文
+			ctx, cancel := context.WithTimeout(context.Background(), time.Duration(command.Timeout)*time.Second)
+			defer cancel()
+
+			// 使用通道实现超时控制
+			resultChan := make(chan struct {
+				output string
+				errMsg string
+				err    error
+			}, 1)
+
+			go func() {
+				output, errMsg, err := ExecCmdBySSH(sshClient, net.ParseIP(host), command.Command)
+				resultChan <- struct {
+					output string
+					errMsg string
+					err    error
+				}{output, errMsg, err}
+			}()
+
+			var output string
+			var cmdErrMsg string
+			var cmdErr error
+
+			// 等待命令执行结果或超时
+			select {
+			case res := <-resultChan:
+				output, cmdErrMsg, cmdErr = res.output, res.errMsg, res.err
+			case <-ctx.Done():
+				cmdErr = fmt.Errorf("命令执行超时（%d秒）", command.Timeout)
+				cmdErrMsg = "执行超时"
+			}
+
+			result.EndTime = time.Now()
+			result.Duration = result.EndTime.Sub(result.StartTime).Seconds()
+
+			if cmdErr != nil {
+				logger.Log.Errorf("主机 %s 执行命令失败: %s", host, cmdErrMsg)
+				hostStat.FailedVMs++
+				stats.FailedVMs++
+				vmDetail.Status = "失败"
+				vmDetail.ErrorMsg = cmdErrMsg
+				execErrors = append(execErrors, fmt.Sprintf("主机 %s 执行命令失败: %s", host, cmdErrMsg))
+
+				result.Error = cmdErrMsg
+				result.ExitCode = 1
+
+				// 保存命令历史
+				if command.SaveHistory {
+					saveCommandHistory(host, command.Command, output, false)
+				}
+			} else {
+				// 应用过滤器
+				if command.Filter != "" {
+					output = filterOutput(output, command.Filter)
+				}
+
+				result.Output = output
+				result.ExitCode = 0
+
+				logger.WithFields(logrus.Fields{
+					"host":     host,
+					"command":  command.Command,
+					"duration": fmt.Sprintf("%.2fs", result.Duration),
+				}).Info("命令执行成功")
+
+				hostStat.SuccessVMs++
+				stats.SuccessVMs++
+				vmDetail.Status = "成功"
+
+				// 保存命令历史
+				if command.SaveHistory {
+					saveCommandHistory(host, command.Command, output, true)
+				}
+			}
+
+			resultsMutex.Lock()
+			commandResults = append(commandResults, result)
+			resultsMutex.Unlock()
+		}(host, &hostStat, &vmDetail)
 	}
 	jobGroup.Wait()
+
+	// 更新统计信息
+	stats.EndTime = time.Now()
+	stats.Duration = stats.EndTime.Sub(stats.StartTime)
+
+	// 格式化并输出结果
+	formattedOutput := formatOutput(commandResults, command.Format)
+	fmt.Println(formattedOutput)
+
+	// 输出统计信息
+	logger.Log.Infof("命令执行完成，总计 %d 台主机，成功 %d 台，失败 %d 台，跳过 %d 台，总耗时 %.2f 秒",
+		stats.TotalHosts, stats.SuccessVMs, stats.FailedVMs, stats.SkippedVMs, stats.Duration.Seconds())
+
+	if len(execErrors) > 0 {
+		return fmt.Errorf("部分主机执行命令失败: %s", strings.Join(execErrors, "; "))
+	}
+
+	return nil
 }
