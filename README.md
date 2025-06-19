@@ -236,11 +236,37 @@
 
 ### 检查主机状态
 
-检查宿主机和虚拟机的状态：
+检查宿主机和虚拟机的存活状态：
 
 ```bash
-.\kvm-create-go.exe check -p "密码"
+# 检查所有宿主机状态
+.\kvm-create-go.exe check -t pm -H all
+
+# 检查特定宿主机状态
+.\kvm-create-go.exe check -t pm -H 192.168.1.100,192.168.1.101
+
+# 检查特定宿主机上的虚拟机状态
+.\kvm-create-go.exe check -t vm -H 192.168.1.100
+
+# 同时检查宿主机和虚拟机状态
+.\kvm-create-go.exe check -t all -H all
+
+# 检查虚拟机是否已创建
+.\kvm-create-go.exe check -t created -H all -u root -p password
 ```
+
+命令参数说明：
+- `-t, --type`：指定检测类型
+  - `pm`：仅检测宿主机
+  - `vm`：仅检测虚拟机
+  - `all`：同时检测宿主机和虚拟机
+  - `created`：检测虚拟机是否已创建（需要SSH连接）
+- `-H, --hosts`：要检测的主机列表，用逗号分隔，或使用`all`检测所有主机
+- `-c, --concurrency`：并发检测数量，默认为20
+- `-u, --user`：SSH用户名（当`-t created`时需要）
+- `-p, --password`：SSH密码（当`-t created`时需要）
+- `-P, --port`：SSH端口（当`-t created`时需要）
+- `-s, --Secret`：是否使用SSH密钥认证（当`-t created`时需要）
 
 ## 配置说明
 
