@@ -122,7 +122,7 @@
    cp example_parameter.xlsx parameter.xlsx
    ```
 
-3. 确认工具可用
+3. 确认工具可用（需要确保命令执行目录在kvm-create-go_linux_amd64）
    ```bash
    ./kvm-create-go -h
    ```

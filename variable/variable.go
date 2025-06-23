@@ -284,7 +284,7 @@ func checkWorkingDirectory() {
 	if err != nil {
 		logger.Log.Warnf("无法获取当前工作目录: %v", err)
 	} else {
-		logger.Log.Infof("当前工作目录: %s", workDir)
+		logger.Log.Debugf("当前工作目录: %s", workDir)
 	}
 }
 

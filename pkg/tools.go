@@ -1822,7 +1822,7 @@ func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 			pm.Pm_manage_ip, vm.Hostname, vm.Os, vm.Cpu, vm.Mem, vm.Os_disk, vm.Data_disk)
 	}
 
-	logger.Log.Infof("从Excel解析了%d个物理机, 共%d台虚拟机", len(pms), countTotalVMs(pms))
+	logger.Log.Debugf("从Excel解析了%d个物理机, 共%d台虚拟机", len(pms), countTotalVMs(pms))
 	return pms, nil
 }
 

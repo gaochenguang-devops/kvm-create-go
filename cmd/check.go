@@ -66,7 +66,7 @@ func CheckCmd() *cobra.Command {
 			}
 
 			// 读取参数文件
-			logger.Log.Info("读取参数文件...")
+			logger.Log.Debugf("读取参数文件...")
 			pms, _, err := pkg.GetPmsAndOsMap()
 			if err != nil {
 				logger.WithError(err).Fatal("读取参数文件失败")
