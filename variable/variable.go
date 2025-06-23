@@ -261,8 +261,31 @@ type TaskStats struct {
 var Info Infoall
 
 func init() {
+	// 检查当前工作目录是否正确
+	checkWorkingDirectory()
+
 	// 初始化操作系统映射表
 	initOSMap()
+}
+
+// checkWorkingDirectory 检查当前工作目录是否包含必要的子目录
+func checkWorkingDirectory() {
+	requiredDirs := []string{"files", "init"}
+
+	for _, dir := range requiredDirs {
+		if _, err := os.Stat(dir); os.IsNotExist(err) {
+			logger.Log.Error("错误: 执行目录错误，请确保在kvm-create-go脚本目录中执行")
+			os.Exit(1)
+		}
+	}
+
+	// 检查通过，输出当前工作目录
+	workDir, err := os.Getwd()
+	if err != nil {
+		logger.Log.Warnf("无法获取当前工作目录: %v", err)
+	} else {
+		logger.Log.Infof("当前工作目录: %s", workDir)
+	}
 }
 
 // initOSMap 从map.txt文件加载操作系统映射信息

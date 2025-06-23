@@ -310,8 +310,8 @@ func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int
 	return result
 }
 
-// 检测特定宿主机上虚拟机是否已创建
-func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, password string, port int, sf bool, concurrency int) *MonitorResult {
+// 检测特定宿主机上虚拟机是否已创建，并检测虚拟机是否存活
+func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, password string, port int, sf bool, concurrency int, timeoutMs int) *MonitorResult {
 	result := &MonitorResult{
 		TotalHosts:  len(hosts),
 		StartTime:   time.Now(),
@@ -402,12 +402,13 @@ func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, p
 			// 解析虚拟机状态输出，提取状态信息
 			vmStateMap := parseVirshListOutput(vmListOutput)
 
+			// 创建虚拟机ping检测的信号量
+			vmPingSemaphore := make(chan struct{}, concurrency*2)
+			var vmPingWg sync.WaitGroup
+
 			// 检查参数文件中每一台虚拟机是否已创建
 			if vms, ok := pms[hostIP]; ok {
 				for _, vm := range vms {
-					resultMutex.Lock()
-					result.TotalVMs++
-
 					vmStatus := VMStatus{
 						HostIP:    hostIP,
 						Hostname:  vm.Hostname,
@@ -421,12 +422,77 @@ func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, p
 					// 检查是否已创建
 					if _, exists := createdVMMap[vm.Hostname]; exists {
 						vmStatus.IsCreated = true
-						result.CreatedVMs++
 
 						// 获取虚拟机状态
 						if state, ok := vmStateMap[vm.Hostname]; ok {
 							vmStatus.VMState = state
 						}
+
+						// 如果虚拟机有IP且状态为running，进行ping测试
+						if vmStatus.IP != "" && vmStatus.VMState == "running" {
+							// 创建一个本地副本用于goroutine
+							statusCopy := vmStatus
+
+							// 在新的goroutine中执行ping测试
+							vmPingWg.Add(1)
+							vmPingSemaphore <- struct{}{}
+
+							go func() {
+								defer func() {
+									<-vmPingSemaphore
+									vmPingWg.Done()
+								}()
+
+								// 进行ping测试
+								isAlive, latency, pingErr := pingHost(statusCopy.IP, timeoutMs)
+
+								resultMutex.Lock()
+								defer resultMutex.Unlock()
+
+								// 找到原始VM Status并更新
+								for i := range result.VMsStatus {
+									if result.VMsStatus[i].HostIP == statusCopy.HostIP &&
+										result.VMsStatus[i].Hostname == statusCopy.Hostname {
+										result.VMsStatus[i].IsAlive = isAlive
+										result.VMsStatus[i].Latency = latency
+
+										if pingErr != nil {
+											result.VMsStatus[i].ErrorMsg = pingErr.Error()
+										}
+
+										if isAlive {
+											result.AliveVMs++
+											logger.WithFields(logrus.Fields{
+												"host":    statusCopy.HostIP,
+												"vm":      statusCopy.Hostname,
+												"vm_ip":   statusCopy.IP,
+												"latency": latency,
+											}).Info("虚拟机在线")
+										} else {
+											result.DeadVMs++
+											logger.WithFields(logrus.Fields{
+												"host":  statusCopy.HostIP,
+												"vm":    statusCopy.Hostname,
+												"vm_ip": statusCopy.IP,
+											}).Warn("虚拟机离线")
+										}
+										break
+									}
+								}
+							}()
+						} else {
+							// 虚拟机没有IP或状态不是running，标记为离线
+							vmStatus.IsAlive = false
+							vmStatus.ErrorMsg = "虚拟机无IP或未运行"
+
+							resultMutex.Lock()
+							result.DeadVMs++
+							resultMutex.Unlock()
+						}
+
+						resultMutex.Lock()
+						result.CreatedVMs++
+						resultMutex.Unlock()
 
 						logger.WithFields(logrus.Fields{
 							"host":     hostIP,
@@ -435,17 +501,30 @@ func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, p
 						}).Info("虚拟机已创建")
 					} else {
 						vmStatus.IsCreated = false
+						vmStatus.IsAlive = false
+						vmStatus.ErrorMsg = "虚拟机未创建"
+
+						resultMutex.Lock()
 						result.UncreatedVMs++
+						result.DeadVMs++
+						resultMutex.Unlock()
+
 						logger.WithFields(logrus.Fields{
 							"host": hostIP,
 							"vm":   vm.Hostname,
 						}).Warn("虚拟机未创建")
 					}
 
+					resultMutex.Lock()
+					result.TotalVMs++
 					result.VMsStatus = append(result.VMsStatus, vmStatus)
 					resultMutex.Unlock()
 				}
 			}
+
+			// 等待所有虚拟机ping检测完成
+			vmPingWg.Wait()
+
 		}(hostIP)
 	}
 
@@ -487,16 +566,16 @@ func FormatMonitorResult(result *MonitorResult, showType string) string {
 	var output strings.Builder
 
 	// 输出总体统计信息
-	output.WriteString("检测开始时间: " + result.StartTime.Format("2006-01-02 15:04:05") + "\n")
-	output.WriteString("检测结束时间: " + result.EndTime.Format("2006-01-02 15:04:05") + "\n")
-	output.WriteString("检测总耗时: " + fmt.Sprintf("%.2f秒\n\n", result.Duration.Seconds()))
+	output.WriteString(fmt.Sprintf("检测开始时间: %s\n", result.StartTime.Format("2006-01-02 15:04:05")))
+	output.WriteString(fmt.Sprintf("检测结束时间: %s\n", result.EndTime.Format("2006-01-02 15:04:05")))
+	output.WriteString(fmt.Sprintf("检测总耗时: %.2f秒\n\n", result.Duration.Seconds()))
 
 	if showType == "pm" || showType == "all" {
 		// 输出宿主机状态
 		output.WriteString("宿主机状态统计:\n")
 		output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d\n\n", result.TotalHosts, result.AliveHosts, result.DeadHosts))
-		output.WriteString(fmt.Sprintf("%-15s %-6s %-10s %s\n", "宿主机IP", "状态", "延迟", "错误信息"))
-		output.WriteString(strings.Repeat("-", 60) + "\n")
+		output.WriteString(fmt.Sprintf("%-16s | %-8s | %-12s | %s\n", "宿主机IP", "状态", "延迟", "错误信息"))
+		output.WriteString(strings.Repeat("-", 90) + "\n")
 
 		for _, host := range result.HostsStatus {
 			status := "离线"
@@ -505,7 +584,8 @@ func FormatMonitorResult(result *MonitorResult, showType string) string {
 				status = "在线"
 				latency = fmt.Sprintf("%.2fms", float64(host.Latency.Microseconds())/1000.0)
 			}
-			output.WriteString(fmt.Sprintf("%-15s %-6s %-10s %s\n", host.IP, status, latency, host.ErrorMsg))
+			output.WriteString(fmt.Sprintf("%-16s | %-8s | %-12s | %s\n",
+				host.IP, status, latency, host.ErrorMsg))
 		}
 		output.WriteString("\n")
 	}
@@ -517,15 +597,16 @@ func FormatMonitorResult(result *MonitorResult, showType string) string {
 		if result.CreatedVMs > 0 || result.UncreatedVMs > 0 {
 			output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d, 已创建: %d, 未创建: %d\n\n",
 				result.TotalVMs, result.AliveVMs, result.DeadVMs, result.CreatedVMs, result.UncreatedVMs))
-			output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-8s %-10s %-10s %s\n",
+			output.WriteString(fmt.Sprintf("%-16s | %-22s | %-16s | %-6s | %-8s | %-12s | %-12s | %s\n",
 				"宿主机IP", "虚拟机名", "虚拟机IP", "存活", "已创建", "状态", "延迟", "错误信息"))
+			output.WriteString(strings.Repeat("-", 120) + "\n")
 		} else {
 			output.WriteString(fmt.Sprintf("总数: %d, 在线: %d, 离线: %d\n\n",
 				result.TotalVMs, result.AliveVMs, result.DeadVMs))
-			output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n",
+			output.WriteString(fmt.Sprintf("%-16s | %-22s | %-16s | %-6s | %-12s | %s\n",
 				"宿主机IP", "虚拟机名", "虚拟机IP", "状态", "延迟", "错误信息"))
+			output.WriteString(strings.Repeat("-", 100) + "\n")
 		}
-		output.WriteString(strings.Repeat("-", 90) + "\n")
 
 		for _, vm := range result.VMsStatus {
 			aliveStatus := "离线"
@@ -550,10 +631,10 @@ func FormatMonitorResult(result *MonitorResult, showType string) string {
 			}
 
 			if result.CreatedVMs > 0 || result.UncreatedVMs > 0 {
-				output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-8s %-10s %-10s %s\n",
+				output.WriteString(fmt.Sprintf("%-16s | %-22s | %-16s | %-6s | %-8s | %-12s | %-12s | %s\n",
 					vm.HostIP, vm.Hostname, vm.IP, aliveStatus, createdStatus, vmState, latency, vm.ErrorMsg))
 			} else {
-				output.WriteString(fmt.Sprintf("%-15s %-20s %-15s %-6s %-10s %s\n",
+				output.WriteString(fmt.Sprintf("%-16s | %-22s | %-16s | %-6s | %-12s | %s\n",
 					vm.HostIP, vm.Hostname, vm.IP, aliveStatus, latency, vm.ErrorMsg))
 			}
 		}

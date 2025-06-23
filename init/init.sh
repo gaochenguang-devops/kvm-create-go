@@ -62,13 +62,16 @@ set_hostname() {
         log "设置当前主机名失败"
         return 1
     fi
-    
-    # 更新hosts文件
-    if ! grep -q "$var_hostname" /etc/hosts; then
-        echo "127.0.0.1 $var_hostname" >> /etc/hosts
-    fi
-    
+     
     log "主机名设置成功"
+    return 0
+}
+
+# 设置主机名
+set_dns() {
+    echo nameserver 8.8.8.8 > /etc/resolv.conf
+     
+    log "dns设置成功"
     return 0
 }
 
@@ -521,6 +524,8 @@ main() {
     log "配置网络..."
     set_network
     
+    log "配置dns地址..."
+    set_dns
     # 配置自定义路由（注释掉，按需启用）
     # log "配置路由..."
     # route_add

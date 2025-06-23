@@ -1676,67 +1676,161 @@ func LocalTemplateCreateByFunc(name string, tem string, vm variable.Vm, path str
 func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 	xlsx, err := excelize.OpenFile(excel)
 	if err != nil {
-		logger.Log.Fatal(err)
-		myMap := make(map[string][]variable.Vm)
-		return myMap, err
+		logger.Log.Errorf("打开Excel文件[%s]失败: %v", excel, err)
+		return make(map[string][]variable.Vm), err
 	}
 
 	rows := xlsx.GetRows("Sheet1")
 	pms := make(map[string][]variable.Vm)
+
+	// 检查是否有数据行
+	if len(rows) < 3 {
+		logger.Log.Warn("Excel文件中没有数据行")
+		return pms, nil
+	}
+
 	for i, row := range rows {
 		// 跳过前两行
-		if i >= 2 {
-			var pm variable.Pm
-			var vm variable.Vm
-			pm.Pm_manage_ip = CleanField(row[0])
-			vm.Hostname = CleanField(row[1])
-			vm.Os = CleanField(row[2])
-			//cpu 内存 系统盘 数据盘
-			for i := 3; i <= 6; i++ {
-				// if row[i] != ""
-				intValue, err := strconv.Atoi(CleanField(row[i]))
-				if err == nil { // 检查转换是否成功
-					switch i { // 根据列的位置设置vm的不同字段
-					case 3: // CPU 值的位置
-						vm.Cpu = int(intValue)
-					case 4: // 内存值的位置
-						vm.Mem = int(intValue) * 1048576
-					case 5: // 操作系统磁盘值的位置
-						vm.Os_disk = int(intValue)
-					case 6: // 数据磁盘值的位置
-						vm.Data_disk = int(intValue)
-					}
-				} else { // 如果出现错误则记录错误或跳过处理（根据实际需求处理错误）
-					// 记录错误或跳过该行处理（可选）
-					logger.Log.Error("请检查excel配置")
-					logger.Log.Fatal(err)
-				}
-			}
-			vmIp := make([]variable.Ip, 3)
-			vmIpIndex := 0
-			//获取网络信息，ip、vlan、网关、mac、网卡、掩码
-			for i := 7; i <= 24; i += 9 { // 步长为6，因为每个Ip结构体有六个字段数据，假设连续存储在一个数组或者类似结构中
-				vmIp[vmIpIndex].Mip = CleanField(row[i])
-				vmIp[vmIpIndex].Vlan = CleanField(row[i+1])
-				vmIp[vmIpIndex].Gateway = CleanField(row[i+2])
-				vmIp[vmIpIndex].Netmask = CleanField(row[i+3])
-				vmIp[vmIpIndex].V6 = CleanField(row[i+4])
-				vmIp[vmIpIndex].V6Netmask = CleanField(row[i+5])
-				vmIp[vmIpIndex].V6Gateway = CleanField(row[i+6])
-				vmIp[vmIpIndex].Mac = CleanField(row[i+7])
-				vmIp[vmIpIndex].Net = CleanField(row[i+8])
-				if IsValidIP(vmIp[vmIpIndex].Mip) {
-					vm.Ip = append(vm.Ip, vmIp[vmIpIndex])
-					vmIpIndex += 1
-				} else {
-					break
-				}
-
-			}
-			pm.Vm = append(pm.Vm, vm)
-			pms[pm.Pm_manage_ip] = append(pms[pm.Pm_manage_ip], vm)
+		if i < 2 {
+			continue
 		}
 
+		// 检查行数据是否完整
+		if len(row) < 7 {
+			logger.Log.Warnf("第%d行数据不完整，跳过", i+1)
+			continue
+		}
+
+		var pm variable.Pm
+		var vm variable.Vm
+		pm.Pm_manage_ip = CleanField(row[0])
+		vm.Hostname = CleanField(row[1])
+		vm.Os = CleanField(row[2])
+
+		// 解析CPU配置
+		cpuValue, err := strconv.Atoi(CleanField(row[3]))
+		if err != nil {
+			logger.Log.Warnf("第%d行CPU配置无效: %s，跳过该行", i+1, row[3])
+			continue
+		}
+		vm.Cpu = cpuValue
+
+		// 解析内存配置（单位：MB，需要转换为KB）
+		memValue, err := strconv.Atoi(CleanField(row[4]))
+		if err != nil {
+			logger.Log.Warnf("第%d行内存配置无效: %s，跳过该行", i+1, row[4])
+			continue
+		}
+		vm.Mem = memValue * 1048576
+
+		// 解析系统盘配置
+		osDiskValue, err := strconv.Atoi(CleanField(row[5]))
+		if err != nil {
+			logger.Log.Warnf("第%d行系统盘配置无效: %s，跳过该行", i+1, row[5])
+			continue
+		}
+		vm.Os_disk = osDiskValue
+
+		// 解析数据盘配置（不包含单位默认为T，包含单位按实际单位G或T处理）
+		dataDiskStr := CleanField(row[6])
+		if dataDiskStr != "" {
+			// 检查是否包含单位
+			if strings.Contains(strings.ToUpper(dataDiskStr), "T") {
+				// 包含T单位，移除"T"字符并转换为浮点数
+				dataDiskStr = strings.ToUpper(strings.ReplaceAll(dataDiskStr, "T", ""))
+				dataDiskFloat, err := strconv.ParseFloat(dataDiskStr, 64)
+				if err != nil {
+					logger.Log.Warnf("第%d行数据盘配置无效: %s，跳过该行", i+1, row[6])
+					continue
+				}
+				// 将T转换为G (1T = 1024G)
+				vm.Data_disk = int(dataDiskFloat * 1024)
+			} else if strings.Contains(strings.ToUpper(dataDiskStr), "G") {
+				// 包含G单位，直接使用G为单位
+				dataDiskStr = strings.ToUpper(strings.ReplaceAll(dataDiskStr, "G", ""))
+				dataDiskFloat, err := strconv.ParseFloat(dataDiskStr, 64)
+				if err != nil {
+					logger.Log.Warnf("第%d行数据盘配置无效: %s，跳过该行", i+1, row[6])
+					continue
+				}
+				vm.Data_disk = int(dataDiskFloat)
+			} else {
+				// 不包含单位，默认单位为T
+				dataDiskFloat, err := strconv.ParseFloat(dataDiskStr, 64)
+				if err != nil {
+					logger.Log.Warnf("第%d行数据盘配置无效: %s，跳过该行", i+1, row[6])
+					continue
+				}
+				// 将T转换为G (1T = 1024G)
+				vm.Data_disk = int(dataDiskFloat * 1024)
+				logger.Log.Debugf("第%d行数据盘未指定单位，默认为T，值[%s]转换为[%dG]", i+1, dataDiskStr, vm.Data_disk)
+			}
+		} else {
+			vm.Data_disk = 0
+		}
+
+		// 解析IP配置
+		// 每台虚拟机最多支持3个网卡
+		vmIp := make([]variable.Ip, 0, 3)
+		for j := 0; j < 3; j++ {
+			startIndex := 7 + (j * 9)
+			// 确保行有足够的列
+			if len(row) <= startIndex {
+				break
+			}
+
+			ip := variable.Ip{
+				Mip:       CleanField(row[startIndex]),
+				Vlan:      CleanField(row[startIndex+1]),
+				Gateway:   CleanField(row[startIndex+2]),
+				Netmask:   CleanField(row[startIndex+3]),
+				V6:        CleanField(row[startIndex+4]),
+				V6Netmask: CleanField(row[startIndex+5]),
+				V6Gateway: CleanField(row[startIndex+6]),
+				Mac:       CleanField(row[startIndex+7]),
+				Net:       CleanField(row[startIndex+8]),
+			}
+
+			if IsValidIP(ip.Mip) {
+				vmIp = append(vmIp, ip)
+			} else {
+				// 如果IP无效且是首个网卡，记录警告
+				if j == 0 {
+					logger.Log.Warnf("第%d行首个IP[%s]无效", i+1, ip.Mip)
+				}
+				// 无效IP跳过此网卡
+				break
+			}
+		}
+
+		vm.Ip = vmIp
+
+		// 检查必要的虚拟机配置是否完整
+		if vm.Hostname == "" || vm.Os == "" || vm.Cpu == 0 || vm.Mem == 0 || vm.Os_disk == 0 {
+			logger.Log.Warnf("第%d行虚拟机配置不完整，跳过", i+1)
+			continue
+		}
+
+		// 检查物理机IP是否有效
+		if !IsValidIP(pm.Pm_manage_ip) {
+			logger.Log.Warnf("第%d行物理机IP[%s]无效，跳过", i+1, pm.Pm_manage_ip)
+			continue
+		}
+
+		pms[pm.Pm_manage_ip] = append(pms[pm.Pm_manage_ip], vm)
+		logger.Log.Debugf("解析虚拟机配置: 主机[%s] VM[%s] OS[%s] CPU[%d] 内存[%d] 系统盘[%d] 数据盘[%d]",
+			pm.Pm_manage_ip, vm.Hostname, vm.Os, vm.Cpu, vm.Mem, vm.Os_disk, vm.Data_disk)
 	}
+
+	logger.Log.Infof("从Excel解析了%d个物理机, 共%d台虚拟机", len(pms), countTotalVMs(pms))
 	return pms, nil
+}
+
+// countTotalVMs 计算所有物理机上虚拟机总数
+func countTotalVMs(pms map[string][]variable.Vm) int {
+	total := 0
+	for _, vms := range pms {
+		total += len(vms)
+	}
+	return total
 }

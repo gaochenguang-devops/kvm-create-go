@@ -100,7 +100,7 @@ func CheckCmd() *cobra.Command {
 					logger.Fatal("检测虚拟机创建状态需要提供SSH密码或使用密钥认证")
 				}
 
-				result = pkg.CheckVMCreated(pms, validHosts, checkOpts.User, checkOpts.Password, checkOpts.Port, checkOpts.Sf, checkOpts.Concurrency)
+				result = pkg.CheckVMCreated(pms, validHosts, checkOpts.User, checkOpts.Password, checkOpts.Port, checkOpts.Sf, checkOpts.Concurrency, checkOpts.Timeout)
 			case "pm":
 				logger.WithField("hosts", validHosts).Info("开始检测宿主机存活状态")
 				result = pkg.CheckHostsAlive(validHosts, checkOpts.Concurrency, checkOpts.Timeout)
