@@ -63,6 +63,18 @@ func LocalCreate(pms map[string][]variable.Vm, localcreateFlags *variable.LocalF
 		LocalIsDirExistsCreate(variable.Remote_vm_cache_dir)
 		logger.WithField("dir", variable.Remote_vm_cache_dir).Debug("检查并创建缓存目录")
 
+		// 修改/apps/vmimages目录的权限和所有者
+		chownCmd := "sudo chown apps:apps /apps/vmimages && sudo chmod 775 /apps/vmimages"
+		_, stderr, err := ExecCmdLocally(chownCmd)
+		if err != nil {
+			logger.WithFields(logrus.Fields{
+				"error":  err,
+				"stderr": stderr,
+			}).Warn("修改/apps/vmimages目录权限失败")
+		} else {
+			logger.Debug("已设置/apps/vmimages目录权限为apps:apps/775")
+		}
+
 		for _, vm := range vms {
 			vmLogger := logger.WithFields(logrus.Fields{
 				"host": host,

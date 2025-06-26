@@ -392,6 +392,18 @@ func BatchHostCreateVm(host string, runFlags *variable.Flags, vms []variable.Vm,
 	hostLogger.WithField("dir", variable.Remote_vm_cache_dir).Debug("检查并创建缓存目录")
 	IsDirExistCreate(ssh_client, variable.Remote_vm_cache_dir)
 
+	// 修改/apps/vmimages目录的权限和所有者
+	chownCmd := "sudo chown  apps:apps /apps/vmimages && sudo chmod  775 /apps/vmimages"
+	_, stderr, err := ExecCmdBySSH(ssh_client, net.ParseIP(host), chownCmd)
+	if err != nil {
+		hostLogger.WithFields(logrus.Fields{
+			"error":  err,
+			"stderr": stderr,
+		}).Warn("修改/apps/vmimages目录权限失败")
+	} else {
+		hostLogger.Debug("已设置/apps/vmimages目录权限为apps:apps/775")
+	}
+
 	for _, vm := range vms {
 		vmLogger := hostLogger.WithField("vm", vm.Hostname)
 		vmLogger.WithFields(logrus.Fields{
