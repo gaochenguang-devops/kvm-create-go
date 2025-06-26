@@ -62,7 +62,7 @@ func pingHost(ip string, timeoutMs int) (bool, time.Duration, error) {
 		cmd = exec.Command("ping", "-n", "1", "-w", fmt.Sprintf("%d", timeoutMs), ip)
 	} else {
 		// Linux/Unix系统下的ping命令 - 使用传入的超时值(秒)
-		cmd = exec.Command("ping", "-c", "1", "-W", fmt.Sprintf("%.1f", float64(timeoutMs)/1000), ip)
+		cmd = exec.Command("ping", "-c", "1", "-w", fmt.Sprintf("%.1f", float64(timeoutMs)/1000), ip)
 	}
 
 	// 记录开始时间
