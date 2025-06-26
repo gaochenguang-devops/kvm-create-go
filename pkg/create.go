@@ -610,24 +610,13 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 			vmLogger.Debug("不需要创建数据盘")
 		}
 
-		// 创建虚拟机
-		vmLogger.Info("定义虚拟机")
-		virsh_define := fmt.Sprintf("sudo virsh define %s", remote_vm_deploy)
-		_, stderr, err := ExecCmdBySSH(ssh_client, net.ParseIP(host), virsh_define)
+		// 使用DefineAndStart函数定义和启动虚拟机
+		_, err = DefineAndStart(ssh_client, host, remote_vm_dir, remote_vm_deploy, vm)
 		if err != nil {
-			vmLogger.WithError(err).Error("定义虚拟机失败")
-			return "", fmt.Errorf("定义虚拟机失败: %v, %s", err, stderr)
+			vmLogger.WithError(err).Error("定义和启动虚拟机失败")
+			return "", fmt.Errorf("定义和启动虚拟机失败: %v", err)
 		}
 
-		// 启动虚拟机
-		vmLogger.Info("启动虚拟机")
-		virsh_start := fmt.Sprintf("sudo virsh start %s", vm.Hostname)
-		_, stderr, err = ExecCmdBySSH(ssh_client, net.ParseIP(host), virsh_start)
-		if err != nil {
-			vmLogger.WithError(err).Error("启动虚拟机失败")
-			return "", fmt.Errorf("启动虚拟机失败: %v, %s", err, stderr)
-		}
-		vmLogger.WithField("mip", vm.Ip[0].Mip).Info("虚拟机创建并启动成功")
 		return fmt.Sprintf("主机:%s,创建:%s 成功,管理网ip:%s", host, vm.Hostname, vm.Ip[0].Mip), nil
 	} else {
 		vmLogger.Warn("虚拟机已存在，跳过创建")
