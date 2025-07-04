@@ -102,9 +102,8 @@ const X86_tem = `{{if contains .Os "arm"}}
         </interface>{{end}}
         <serial type='pty'><target port='0'/></serial>
         <console type='pty'><target type='serial' port='0'/></console>
-        <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gly_#9uzh'/>
+        <graphics type='vnc' listen='0.0.0.0' port='-1' passwd='Gl_#9uzh'/>
         <target port='0'/>
-        </serial>
         <console type='pty'>
             <target type='serial' port='0'/>
         </console>
