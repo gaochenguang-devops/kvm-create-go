@@ -18,7 +18,24 @@ func DelCmd() *cobra.Command {
 	var delCmd = &cobra.Command{
 		Use:   "delete",
 		Short: "删除kvm虚拟机",
-		Long:  `通过excel和脚本,实现批量kvm虚拟机删除.`,
+		Long: `通过excel配置文件批量删除虚拟机。
+支持指定单个物理机或批量删除。
+
+示例:
+  # 批量删除所有虚拟机
+  kvm-create-go delete -y
+
+  # 批量删除，指定密码
+  kvm-create-go delete -y -p "password"
+
+  # 批量删除，使用密钥认证
+  kvm-create-go delete -y -s
+
+  # 在指定物理机上删除虚拟机
+  kvm-create-go delete -y -l 192.168.1.100
+
+  # 指定并发数量
+  kvm-create-go delete -y -c 5`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go delete  -y ")

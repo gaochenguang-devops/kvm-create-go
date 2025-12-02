@@ -18,7 +18,27 @@ func ShellCmd() *cobra.Command {
 	var shellCmd = &cobra.Command{
 		Use:   "shell -c \"命令\" [-t 目标IP] [-p 密码]",
 		Short: "执行shell命令",
-		Long:  `在远程主机或虚拟机上执行shell命令，支持批量执行。例如：kvm-create-go shell -c "ip a"`,
+		Long: `在远程主机或虚拟机上执行shell命令，支持批量执行。
+详细说明：
+  支持批量执行shell命令
+  支持指定目标IP或虚拟机
+  支持使用密码或密钥认证
+
+使用示例：
+  # 在所有主机上执行命令
+  kvm-create-go shell -c "ip a" -p password
+
+  # 在所有主机上执行命令，使用密钥认证
+  kvm-create-go shell -c "ip a" -s
+
+  # 在指定主机上执行命令
+  kvm-create-go shell -c "ip a" -t 192.168.1.100 -p password
+
+  # 在所有虚拟机上执行命令
+  kvm-create-go shell -c "ip a" -T vm -p password
+
+  # 指定并发执行数量
+  kvm-create-go shell -c "ip a" -C 5 -p password`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if com.Command == "" {
 				return fmt.Errorf("shell命令不能为空，请使用-c参数指定要执行的命令")
@@ -66,10 +86,6 @@ func ShellCmd() *cobra.Command {
 	shellCmd.Flags().IntVar(&com.Timeout, "timeout", 30, "命令执行超时时间(秒)")
 	shellCmd.Flags().StringVar(&com.Format, "format", "text", "输出格式: text, json, table")
 	shellCmd.Flags().BoolVar(&com.SaveHistory, "save-history", true, "保存命令历史")
-
-	// 兼容旧版本参数（已弃用）
-	shellCmd.Flags().StringVarP(&shellFlags.Hosts, "limit", "l", "", "指定主机IP，多个用逗号分隔 (已弃用，请使用-t)")
-	shellCmd.Flags().StringVarP(&com.LegacyVmTarget, "vm", "v", "", "指定虚拟机IP，多个用逗号分隔 (已弃用，请使用-t)")
 
 	// 隐藏不常用参数
 	shellCmd.Flags().MarkHidden("user")
@@ -139,11 +155,17 @@ func runShell(shellFlags *variable.Flags, command *variable.Commands) error {
 		default:
 			return fmt.Errorf("未知的目标类型: %s", command.TargetType)
 		}
+	} else if command.TargetType == "vm" || command.TargetType == "virtual-machine" {
+		// 指定了-T vm但没有-t，则在所有虚拟机上执行
+		return utils.ExecuteVMCommandAll(pms, shellFlags, command)
+	} else if command.TargetType == "host" || command.TargetType == "physical-machine" {
+		// 指定了-T host但没有-t，则在所有物理机上执行
+		return utils.AllExecuteCommand(pms, shellFlags, command)
 	} else if len(shellFlags.Hosts) != 0 {
 		// 兼容旧版本，指定主机IP
 		return utils.SingleExecuteCommand(pms, shellFlags, command)
 	} else {
-		// 在所有主机上执行命令
+		// 默认在所有主机上执行命令
 		return utils.AllExecuteCommand(pms, shellFlags, command)
 	}
 }

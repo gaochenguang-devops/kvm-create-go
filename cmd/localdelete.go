@@ -18,7 +18,15 @@ func LocalDeleteCmd() *cobra.Command {
 	var localDeleteCmd = &cobra.Command{
 		Use:   "localdelete",
 		Short: "本地删除虚拟机",
-		Long:  `本地删除虚拟机,不使用ssh.`,
+		Long: `本地删除虚拟机，不使用ssh连接。
+需要指定宅主机管理网IP。
+
+示例:
+  # 本地删除虚拟机
+  kvm-create-go localdelete -I 192.168.10.132 -y
+
+  # 本地删除，强制删除
+  kvm-create-go localdelete -I 192.168.10.132 -y -F`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go localdelete -I 192.168.10.132 -y ")

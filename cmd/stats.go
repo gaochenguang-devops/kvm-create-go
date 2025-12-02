@@ -26,7 +26,21 @@ func StatsCmd() *cobra.Command {
 	var statsCmd = &cobra.Command{
 		Use:   "stats",
 		Short: "查看虚拟机操作的统计信息",
-		Long:  `查看过去执行的虚拟机创建和删除操作的统计信息，包括成功/失败数量、资源使用情况等。`,
+		Long: `查看过去执行的虚拟机创建和删除操作的统计信息。
+包括成功/失败数量、资源使用情况等。
+
+示例:
+  # 查看今天的统计信息
+  kvm-create-go stats
+
+  # 查看指定日期的统计信息
+  kvm-create-go stats -t 2025-12-02
+
+  # 列出所有可用的统计文件
+  kvm-create-go stats -l
+
+  # 指定统计文件所在目录
+  kvm-create-go stats -r /var/log/kvm-stats`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if listOnly {
 				return listStatsFiles(statsDir)

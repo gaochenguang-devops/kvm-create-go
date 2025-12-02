@@ -140,6 +140,35 @@ func filterOutput(output, filter string) string {
 	return strings.Join(filteredLines, "\n")
 }
 
+// ExecuteVMCommandAll 在所有虚拟机上执行命令
+func ExecuteVMCommandAll(pms map[string][]variable.Vm, shellFlags *variable.Flags, command *variable.Commands) error {
+	// 如果用户没有指定超时，可以设罫一个合理的默认值
+	if command.Timeout <= 0 {
+		command.Timeout = 60 // 默认60秒
+	}
+
+	// 收集所有虚拟机IP
+	var allVMIPs []string
+	for _, vms := range pms {
+		for _, vm := range vms {
+			for _, ip := range vm.Ip {
+				if ip.Mip != "" {
+					allVMIPs = append(allVMIPs, ip.Mip)
+				}
+			}
+		}
+	}
+
+	if len(allVMIPs) == 0 {
+		logger.Log.Warn("没有找到任何虚拟机")
+		return fmt.Errorf("没有找到任何虚拟机")
+	}
+
+	// 将收集到的虚拟机IP传递给ExecuteVMCommand
+	command.Target = strings.Join(allVMIPs, ",")
+	return ExecuteVMCommand(shellFlags, command)
+}
+
 // ExecuteVMCommand 在指定虚拟机上执行命令
 func ExecuteVMCommand(shellFlags *variable.Flags, command *variable.Commands) error {
 	// 如果用户没有指定超时，可以设置一个合理的默认值

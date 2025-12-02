@@ -74,7 +74,7 @@
 - **详细日志与统计**：提供创建/删除任务详细的统计报告
 - **多种网络配置**：支持多网卡、VLAN、IPv4/IPv6等配置
 - **跨平台支持**：提供Windows和Linux版本，支持x86和ARM架构
-- **命令批量执行**：批量在宿主机上执行shell命令
+- **命令批量执行**：批量在宿主机上执行shell命令，无需ansible
 
 ## 系统要求
 
@@ -83,7 +83,7 @@
   - 能够通过SSH连接到目标Linux服务器
 
 - **目标服务器(KVM宿主机)**：
-  - CentOS 7+, RHEL, OpenEuler等Linux发行版
+  - bclinuxEuler等Linux发行版
   - 安装KVM虚拟化环境（可通过工具自动安装）
   - 支持虚拟化扩展(VT-x/AMD-V)
   - 用于存储虚拟机镜像的足够磁盘空间
@@ -99,16 +99,11 @@
    - `init/` - 存放初始化脚本和映射文件
    - `parameter.xlsx` - 虚拟机配置信息
    - 虚拟机镜像文件(qcow2格式)
-4. 打开命令提示符或PowerShell，进入工作目录
-5. 运行`.\kvm-create-go.exe -h`查看帮助信息
 
 ### Linux用户
 
 1. 下载适合您平台的版本（amd64或arm64）
-   ```bash
-   wget https://github.com/gao1021968831/kvm-create-go/releases/latest/download/kvm-create-go_linux_amd64.tar.gz
-   chmod +x kvm-create-go_linux_amd64
-   ```
+
 
 2. 准备工作环境
    ```bash 
@@ -143,7 +138,7 @@
 .\kvm-create-go.exe install -y -p "密码"
 ```
 
-### 本地操作
+### 本地操作（本地创建不调用ssh，适用于现网创建虚拟机使用）
 
 如果您直接在KVM宿主机上运行本工具，可以使用本地模式：
 
@@ -164,7 +159,7 @@
    - CPU、内存、磁盘配置
    - 网络配置（IP、网关、子网掩码等）
 
-2. **执行创建命令**
+2. **执行创建命令（工程建设使用，会调用ssh）**
 
    ```bash
    # Linux
@@ -212,20 +207,25 @@
 在主机或虚拟机上执行命令：
 
 ```bash
+需要指定密码或者免密
+.\kvm-create-go.exe shell -c "ip a" -p123456
+或者
+.\kvm-create-go.exe shell -c "ip a" -s
+
 # 在所有主机上执行命令
-.\kvm-create-go.exe shell -c "ip a"
+.\kvm-create-go.exe shell -c "ip a" -s
 
 # 在特定主机上执行命令
-.\kvm-create-go.exe shell -c "cat /etc/os-release" -t "192.168.10.100"
+.\kvm-create-go.exe shell -c "cat /etc/os-release" -t "192.168.10.100" -s
 
 # 在特定虚拟机上执行命令
-.\kvm-create-go.exe shell -c "uname -a" -t "192.168.20.10" -T vm
+.\kvm-create-go.exe shell -c "uname -a" -t "192.168.20.10" -T vm -s
 
 # 带过滤条件的命令
-.\kvm-create-go.exe shell -c "ip a" -f "inet"
+.\kvm-create-go.exe shell -c "ip a" -f "inet" -s
 
 # 指定并发数量
-.\kvm-create-go.exe shell -c "df -h" -C 5
+.\kvm-create-go.exe shell -c "df -h" -C 5 -s
 ```
 
 常用参数：

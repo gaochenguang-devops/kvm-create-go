@@ -18,7 +18,21 @@ func InstallCmd() *cobra.Command {
 	var installCmd = &cobra.Command{
 		Use:   "install",
 		Short: "安装kvm包",
-		Long:  `预先安装kvm虚拟化包，包括qemu、libvirt等组件.`,
+		Long: `预先安装kvm虚拟化包，包括qemu、libvirt等组件。
+支持指定单个或多个物理机安装。
+
+示例:
+  # 安装所有物理机
+  kvm-create-go install -y -u root -p password
+
+  # 安装，使用密钥认证
+  kvm-create-go install -y -s
+
+  # 在指定物理机上安装
+  kvm-create-go install -y -l 192.168.1.100,192.168.1.101
+
+  # 指定并发数量
+  kvm-create-go install -y -c 5`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误，命令示例： kvm-create-go install -y -u root -p 1")

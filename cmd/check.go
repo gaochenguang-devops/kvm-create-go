@@ -49,7 +49,7 @@ func CheckCmd() *cobra.Command {
   kvm-create-go check -t all -H all
 
   # 检测虚拟机是否已创建
-  kvm-create-go check -t created -H all -u root -p password`,
+  kvm-create-go check -t created -H all -s`,
 		Run: func(cmd *cobra.Command, args []string) {
 			// 检查检测类型是否有效
 			validTypes := map[string]bool{
@@ -67,7 +67,8 @@ func CheckCmd() *cobra.Command {
 
 			// 读取参数文件
 			logger.Log.Debugf("读取参数文件...")
-			pms, _, err := pkg.GetPmsAndOsMap()
+			configFile := rootOpt.cfgFile
+			pms, _, err := pkg.GetPmsAndOsMap(configFile)
 			if err != nil {
 				logger.WithError(err).Fatal("读取参数文件失败")
 			}
@@ -82,10 +83,40 @@ func CheckCmd() *cobra.Command {
 				logger.Fatal("没有有效的主机IP")
 			}
 
-			// 检查主机是否在参数文件中
-			validHosts := pkg.CheckHostsInParams(pms, hosts)
-			if len(validHosts) == 0 {
-				logger.Fatal("没有在参数文件中找到指定的主机")
+			var validHosts []string
+
+			// 当指定-t vm时，需要验证-H是虚拟机IP而不是物理机IP
+			if checkOpts.Type == "vm" {
+				// 检查是否有任何输入是虚拟机IP
+				for _, host := range hosts {
+					isVMIP := false
+					for _, vms := range pms {
+						for _, vm := range vms {
+							for _, ip := range vm.Ip {
+								if ip.Mip == host {
+									isVMIP = true
+									break
+								}
+							}
+							if isVMIP {
+								break
+							}
+						}
+						if isVMIP {
+							break
+						}
+					}
+					if !isVMIP {
+						logger.Fatalf("错误: 指定-t vm时，-H参数应为虚拟机IP而不是物理机IP [%s]", host)
+					}
+					validHosts = append(validHosts, host)
+				}
+			} else {
+				// 其他类型，检查主机是否在参数文件中
+				validHosts = pkg.CheckHostsInParams(pms, hosts)
+				if len(validHosts) == 0 {
+					logger.Fatal("没有在参数文件中找到指定的主机")
+				}
 			}
 
 			var result *pkg.MonitorResult
@@ -106,7 +137,8 @@ func CheckCmd() *cobra.Command {
 				result = pkg.CheckHostsAlive(validHosts, checkOpts.Concurrency, checkOpts.Timeout)
 			case "vm":
 				logger.WithField("hosts", validHosts).Info("开始检测虚拟机存活状态")
-				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency, checkOpts.Timeout)
+				// 当指定虚拟机IP时，传递空的物理机IP列表
+				result = pkg.CheckVMsAliveByVMIP(pms, hosts, checkOpts.Concurrency, checkOpts.Timeout)
 			case "all":
 				logger.WithField("hosts", validHosts).Info("开始检测宿主机和虚拟机存活状态")
 				result = pkg.CheckVMsAlive(pms, validHosts, checkOpts.Concurrency, checkOpts.Timeout)

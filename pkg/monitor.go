@@ -310,6 +310,116 @@ func CheckVMsAlive(pms map[string][]variable.Vm, hosts []string, concurrency int
 	return result
 }
 
+// 根据虚拟机IP直接检测虚拟机是否存活
+func CheckVMsAliveByVMIP(pms map[string][]variable.Vm, vmIPs []string, concurrency int, timeoutMs int) *MonitorResult {
+	result := &MonitorResult{
+		StartTime:   time.Now(),
+		HostsStatus: make([]HostStatus, 0),
+		VMsStatus:   make([]VMStatus, 0),
+	}
+
+	var resultMutex sync.Mutex
+	var wg sync.WaitGroup
+
+	// 构建虚拟机IP到虚拟机信息的映射
+	vmIPToVMInfo := make(map[string]struct {
+		hostIP   string
+		hostname string
+	})
+
+	for hostIP, vms := range pms {
+		for _, vm := range vms {
+			for _, ip := range vm.Ip {
+				if ip.Mip != "" {
+					vmIPToVMInfo[ip.Mip] = struct {
+						hostIP   string
+						hostname string
+					}{
+						hostIP:   hostIP,
+						hostname: vm.Hostname,
+					}
+				}
+			}
+		}
+	}
+
+	result.TotalVMs = len(vmIPs)
+
+	// 并发检测虚拟机
+	vmSemaphore := make(chan struct{}, concurrency)
+
+	for _, vmIP := range vmIPs {
+		wg.Add(1)
+		vmSemaphore <- struct{}{} // 获取信号量
+
+		go func(vmIP string) {
+			defer func() {
+				<-vmSemaphore // 释放信号量
+				wg.Done()
+			}()
+
+			vmInfo, ok := vmIPToVMInfo[vmIP]
+			if !ok {
+				// 虚拟机IP不在配置中
+				resultMutex.Lock()
+				result.DeadVMs++
+				vmStatus := VMStatus{
+					IP:        vmIP,
+					IsAlive:   false,
+					ErrorMsg:  "虚拟机IP不在配置中",
+					Timestamp: time.Now(),
+				}
+				result.VMsStatus = append(result.VMsStatus, vmStatus)
+				resultMutex.Unlock()
+				return
+			}
+
+			// 检测虚拟机是否存活
+			vmIsAlive, vmLatency, vmErr := pingHost(vmIP, timeoutMs)
+
+			vmStatus := VMStatus{
+				HostIP:    vmInfo.hostIP,
+				Hostname:  vmInfo.hostname,
+				IP:        vmIP,
+				IsAlive:   vmIsAlive,
+				Latency:   vmLatency,
+				Timestamp: time.Now(),
+			}
+
+			if vmErr != nil {
+				vmStatus.ErrorMsg = vmErr.Error()
+			}
+
+			resultMutex.Lock()
+			if vmStatus.IsAlive {
+				result.AliveVMs++
+				logger.WithFields(logrus.Fields{
+					"host":    vmInfo.hostIP,
+					"vm":      vmInfo.hostname,
+					"vm_ip":   vmIP,
+					"latency": vmLatency,
+				}).Info("虚拟机在线")
+			} else {
+				result.DeadVMs++
+				logger.WithFields(logrus.Fields{
+					"host":  vmInfo.hostIP,
+					"vm":    vmInfo.hostname,
+					"vm_ip": vmIP,
+				}).Warn("虚拟机离线")
+			}
+
+			result.VMsStatus = append(result.VMsStatus, vmStatus)
+			resultMutex.Unlock()
+		}(vmIP)
+	}
+
+	wg.Wait()
+	result.EndTime = time.Now()
+	result.Duration = result.EndTime.Sub(result.StartTime)
+
+	return result
+}
+
 // 检测特定宿主机上虚拟机是否已创建，并检测虚拟机是否存活
 func CheckVMCreated(pms map[string][]variable.Vm, hosts []string, user string, password string, port int, sf bool, concurrency int, timeoutMs int) *MonitorResult {
 	result := &MonitorResult{
@@ -685,9 +795,9 @@ func CheckHostsInParams(pms map[string][]variable.Vm, hosts []string) []string {
 }
 
 // 获取参数文件中的宿主机信息
-func GetPmsAndOsMap() (map[string][]variable.Vm, map[string]string, error) {
+func GetPmsAndOsMap(configFile string) (map[string][]variable.Vm, map[string]string, error) {
 	// 读取参数文件
-	pms, err := ObtainVmFromExcel("./parameter.xlsx")
+	pms, err := ObtainVmFromExcel(configFile)
 	if err != nil {
 		return nil, nil, fmt.Errorf("读取参数文件失败: %v", err)
 	}

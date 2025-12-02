@@ -20,7 +20,27 @@ func RunCmd() *cobra.Command {
 	var runCmd = &cobra.Command{
 		Use:   "create",
 		Short: "运行kvm虚拟机",
-		Long:  `通过excel和脚本，实现批量kvm虚拟机创建.`,
+		Long: `通过excel配置文件批量创建虚拟机。
+支持指定单个物理机或批量创建，以及使用密钥认证。
+
+示例:
+  # 批量创建所有虚拟机
+  kvm-create-go create -y
+
+  # 批量创建，指定密码
+  kvm-create-go create -y -p "password"
+
+  # 批量创建，使用密钥认证
+  kvm-create-go create -y -s
+
+  # 在指定物理机上创建虚拟机
+  kvm-create-go create -y -l 192.168.1.100
+
+  # 强制创建，即使存在冲突
+  kvm-create-go create -y -F
+
+  # 指定并发数量
+  kvm-create-go create -y -c 5`,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if !Ok {
 				return fmt.Errorf("运行命令错误,命令示例:kvm-create-go create -y ")

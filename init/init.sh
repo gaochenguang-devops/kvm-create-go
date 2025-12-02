@@ -1,81 +1,65 @@
 #!/bin/bash
-#
-# KVM虚拟机初始化脚本
-# 功能：设置主机名、密码、网络配置、挂载数据盘
-#
 
-
-# 定义常量
 LOG_FILE="/var/log/init.log"
 CONTEXT_FILE="/misc/cd/context.txt"
 NETWORK_PATH="/etc/sysconfig/network-scripts"
 MAX_NETWORK_INTERFACES=3
 
-# 日志函数
 log() {
     echo "$(date '+%Y-%m-%d %H:%M:%S') $1" >> "$LOG_FILE"
 }
 
-# 从配置文件获取值
 get_value() {
     if [[ -z "$1" ]]; then
-        log "错误: get_value函数未提供参数"
+        log "Error: get_value function missing parameter"
         return 1
     fi
     grep -w "$1" "$CONTEXT_FILE" | awk -F"=" '{print $2}'
 }
 
-# 设置密码
 set_password() {
-    # 建议使用更安全的密码存储方式
-    log "设置root密码"
+    log "Setting root password"
     if ! echo root:'GcmTy2o2+vHaWzn1h1E=' | chpasswd; then
-        log "密码设置失败"
+        log "Password setup failed"
         return 1
     fi
     
-    # 设置密码策略（可选）
-    # chage -M 90 -m 7 -W 7 root
-    
-    log "密码设置成功"
+    log "Password setup successful"
     return 0
 }
 
-# 设置主机名
 set_hostname() {
     local var_hostname
     var_hostname=$(get_value HOSTNAME)
     
     if [[ -z "$var_hostname" ]]; then
-        log "警告: 未设置主机名，使用默认主机名"
+        log "Warning: hostname not set, using default hostname"
         return 0
     fi
     
-    log "设置主机名=$var_hostname"
+    log "Setting hostname=$var_hostname"
     
     if ! echo "$var_hostname" > /etc/hostname; then
-        log "写入/etc/hostname失败"
+        log "Failed to write /etc/hostname"
         return 1
     fi
     
     if ! /bin/hostname "$var_hostname"; then
-        log "设置当前主机名失败"
+        log "Failed to set current hostname"
         return 1
     fi
      
-    log "主机名设置成功"
+    log "Hostname setup successful"
     return 0
 }
 
-# 设置主机名
 set_dns() {
     echo nameserver 8.8.8.8 > /etc/resolv.conf
      
-    log "dns设置成功"
+    log "DNS setup successful"
     return 0
 }
 
-# 写入网络配置文件
 write_ifcfg() {
     local ifcfg_file="$1"
     local device_name="$2"
@@ -87,14 +71,12 @@ write_ifcfg() {
     local ipv6netmask="$8"
     local ipv6gateway="$9"
     
-    # 创建配置文件
     cat > "$ifcfg_file" << EOF
 DEVICE=$device_name
 BOOTPROTO=static
 ONBOOT=yes
 EOF
     
-    # IPv4配置
     if [[ -n "$ip" ]]; then
         cat >> "$ifcfg_file" << EOF
 IPADDR=$ip
@@ -107,7 +89,6 @@ EOF
         fi
     fi
     
-    # IPv6配置
     if [[ -n "$ipv6" ]]; then
         cat >> "$ifcfg_file" << EOF
 IPV6INIT=yes
@@ -123,23 +104,20 @@ EOF
         fi
     fi
     
-    log "网络配置文件 $ifcfg_file 创建成功"
+    log "Network config file $ifcfg_file created successfully"
     return 0
 }
 
-# 设置网络
 set_network() {
     local udev_rules="/etc/udev/rules.d/70-persistent-ipoib.rules"
     local ifcfg_path="$NETWORK_PATH/ifcfg-eth"
     local default_gw
     
-    # 清理已有配置
     [[ -f "$udev_rules" ]] && rm -f "$udev_rules"
     rm -f "${ifcfg_path}"*
     
-    log "开始配置网络接口"
+    log "Starting network interface configuration"
     
-    # 最多配置3个网卡
     for ((i=0; i<$MAX_NETWORK_INTERFACES; i++)); do
         local var_eth_ip
         local var_eth_netmask
@@ -155,19 +133,17 @@ set_network() {
         var_eth_ipv6netmask=$(get_value "ETH${i}_IPV6NETMASK")
         var_eth_ipv6gateway=$(get_value "ETH${i}_IPV6GATEWAY")
         
-        # 只有第一个网卡配置默认网关
         if [[ $i -eq 0 ]]; then
             default_gw="$var_eth_gateway"
         else
             default_gw="nogw"
         fi
         
-        # 如果没有配置子网掩码，则跳出循环
         if [[ -z "$var_eth_netmask" ]]; then
             break
         fi
         
-        log "配置网络接口eth$i"
+        log "Configuring network interface eth$i"
         log "eth${i}_ip=$var_eth_ip"
         log "eth${i}_netmask=$var_eth_netmask"
         log "eth${i}_gateway=$var_eth_gateway"
@@ -180,44 +156,35 @@ set_network() {
                     "$var_eth_ipv6gateway"
     done
     
-    log "网络配置完成"
+    log "Network configuration completed"
     return 0
 }
 
-# 路由添加函数（预留）
 route_add() {
-    log "添加自定义路由"
-    # 在此添加自定义路由配置
-    # 例如: ip route add 192.168.100.0/24 via 192.168.1.1
+    log "Adding custom routes"
     return 0
 }
 
-# 初始化数据盘挂载
 init_mount() {
-    log "开始挂载数据盘"
+    log "Starting data disk mounting"
     
-    # 获取主机名用于判断虚拟机类型
     local host
     host=$(/bin/hostname)
     
-    # 初始化类型为默认
     local vm_type="default"
     
-    # 获取数据盘大小
     local disk_size
     disk_size=$(/usr/bin/lsblk | grep -E "vdb|sdb" | awk '{print $4}')
     
     if [[ -z "$disk_size" ]]; then
-        log "未检测到数据盘，跳过挂载"
+        log "No data disk detected, skipping mount"
         return 0
     fi
     
-    # 定义不同类型虚拟机的磁盘大小
     local MYSQL_SIZE="3T"
     local BCEC_SIZE="3T"
     local BCDW_SIZE="5T"
     
-    # 根据主机名和磁盘大小确定虚拟机类型
     for keyword in "MYSQL" "BCEC" "BCDW"; do
         local size_var="${keyword}_SIZE"
         if echo "$host" | grep -q "$keyword" && [[ "$disk_size" == "${!size_var}" ]]; then
@@ -226,156 +193,138 @@ init_mount() {
         fi
     done
     
-    log "虚拟机类型: $vm_type, 数据盘大小: $disk_size"
+    log "VM type: $vm_type, data disk size: $disk_size"
     
-    # 定义可能的设备名
     local DEVICES=("sdb" "vdb")
     local VG_NAME="vg1"
     local device_found=false
     
-    # 检查可用设备
     for DEVICE in "${DEVICES[@]}"; do
         if [[ -e "/dev/$DEVICE" ]]; then
             device_found=true
-            log "$DEVICE 设备存在，开始初始化"
+            log "$DEVICE device found, starting initialization"
             
-            # 创建分区
-            log "创建GPT分区表和分区"
+            log "Creating GPT partition table and partition"
             if ! yes | /usr/sbin/parted /dev/"$DEVICE" mklabel gpt; then
-                log "创建GPT分区表失败"
+                log "Failed to create GPT partition table"
                 continue
             fi
             
             if ! echo Ignore | /usr/sbin/parted /dev/"$DEVICE" mkpart primary 2048s 100%; then
-                log "创建分区失败"
+                log "Failed to create partition"
                 continue
             fi
             
             /usr/sbin/parted /dev/"$DEVICE" p
             
-            # 等待分区表更新
-            log "等待分区表更新"
+            log "Waiting for partition table update"
             if ! partprobe "/dev/$DEVICE"; then
-                log "更新分区表失败"
+                log "Failed to update partition table"
                 continue
             fi
             
-            # 获取新分区名
             local PARTITION="${DEVICE}1"
             
-            # 创建物理卷
-            log "创建物理卷 /dev/$PARTITION"
+            log "Creating physical volume /dev/$PARTITION"
             if ! pvcreate "/dev/$PARTITION"; then
-                log "创建物理卷失败"
+                log "Failed to create physical volume"
                 continue
             fi
             
-            # 检查卷组是否已存在
             if vgdisplay "$VG_NAME" &>/dev/null; then
-                log "卷组 $VG_NAME 已存在，添加物理卷"
+                log "Volume group $VG_NAME already exists, adding physical volume"
                 vgextend "$VG_NAME" "/dev/$PARTITION"
             else
-                log "创建卷组 $VG_NAME"
+                log "Creating volume group $VG_NAME"
                 if ! vgcreate "$VG_NAME" "/dev/$PARTITION"; then
-                    log "创建卷组失败"
+                    log "Failed to create volume group"
                     continue
                 fi
             fi
             
-            # 根据虚拟机类型创建逻辑卷和文件系统
-            log "根据虚拟机类型($vm_type)创建逻辑卷"
+            log "Creating logical volumes based on VM type ($vm_type)"
             case $vm_type in
                 MYSQL)
-                    log "MySQL 虚拟机开始挂载"
+                    log "MySQL VM starting mount"
                     
-                    # 创建应用逻辑卷
                     if ! lvcreate -L 1T -n lv_apps "$VG_NAME"; then
-                        log "创建lv_apps失败"
+                        log "Failed to create lv_apps"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_apps; then
-                        log "格式化lv_apps失败"
+                        log "Failed to format lv_apps"
                         continue
                     fi
                     
-                    # 创建共享存储逻辑卷
                     if ! lvcreate -l 100%FREE -n lv_sharedstorage "$VG_NAME"; then
-                        log "创建lv_sharedstorage失败"
+                        log "Failed to create lv_sharedstorage"
                         continue
                     fi
                     
                     if ! mkfs.ext4 /dev/"$VG_NAME"/lv_sharedstorage; then
-                        log "格式化lv_sharedstorage失败"
+                        log "Failed to format lv_sharedstorage"
                         continue
                     fi
                     
-                    # 添加挂载点到fstab
                     echo "/dev/mapper/${VG_NAME}-lv_apps /apps xfs defaults 0 0" >> /etc/fstab
                     mkdir -p /apps
                     
-                    # 先挂载应用目录
                     if ! mount -a; then
-                        log "挂载/apps失败"
+                        log "Failed to mount /apps"
                         continue
                     fi
                     
                     echo "/dev/mapper/${VG_NAME}-lv_sharedstorage /apps/sharedstorage ext4 defaults 0 0" >> /etc/fstab
                     mkdir -p /apps/sharedstorage
                     
-                    # 重载系统服务和挂载
                     systemctl daemon-reload
                     if ! mount -a; then
-                        log "挂载/apps/sharedstorage失败"
+                        log "Failed to mount /apps/sharedstorage"
                         continue
                     fi
                     
-                    log "MySQL 虚拟机挂载完成"
+                    log "MySQL VM mount completed"
                     ;;
                     
                 BCEC)
-                    log "EC 虚拟机开始挂载"
+                    log "EC VM starting mount"
                     
-                    # 创建应用逻辑卷
                     if ! lvcreate -L 1T -n lv_apps "$VG_NAME"; then
-                        log "创建lv_apps失败"
+                        log "Failed to create lv_apps"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_apps; then
-                        log "格式化lv_apps失败"
+                        log "Failed to format lv_apps"
                         continue
                     fi
                     
-                    # 创建日志逻辑卷
                     if ! lvcreate -L 1T -n lv_apps_logs "$VG_NAME"; then
-                        log "创建lv_apps_logs失败"
+                        log "Failed to create lv_apps_logs"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_apps_logs; then
-                        log "格式化lv_apps_logs失败"
+                        log "Failed to format lv_apps_logs"
                         continue
                     fi
                     
-                    # 创建cinder逻辑卷
                     if ! lvcreate -l 100%FREE -n lv_cinder "$VG_NAME"; then
-                        log "创建lv_cinder失败"
+                        log "Failed to create lv_cinder"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_cinder; then
-                        log "格式化lv_cinder失败"
+                        log "Failed to format lv_cinder"
                         continue
                     fi
                     
-                    # 添加挂载点到fstab
                     echo "/dev/mapper/${VG_NAME}-lv_apps /apps xfs defaults 0 0" >> /etc/fstab
                     mkdir -p /apps
                     
-                    # 先挂载应用目录
                     if ! mount -a; then
-                        log "挂载/apps失败"
+                        log "Failed to mount /apps"
                         continue
                     fi
                     
@@ -385,162 +334,136 @@ init_mount() {
                     mkdir -p /apps/logs
                     mkdir -p /apps/lib
                     
-                    # 重载系统服务和挂载
                     systemctl daemon-reload
                     if ! mount -a; then
-                        log "挂载其他目录失败"
+                        log "Failed to mount other directories"
                         continue
                     fi
                     
-                    log "EC 虚拟机挂载完成"
+                    log "EC VM mount completed"
                     ;;
-                    
                 BCDW)
-                    log "BCDW 虚拟机开始挂载"
+                    log "BCDW VM starting mount"
                     
-                    # 创建应用逻辑卷
                     if ! lvcreate -L 1T -n lv_apps "$VG_NAME"; then
-                        log "创建lv_apps失败"
+                        log "Failed to create lv_apps"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_apps; then
-                        log "格式化lv_apps失败"
+                        log "Failed to format lv_apps"
                         continue
                     fi
                     
-                    # 创建clickhouse逻辑卷
                     if ! lvcreate -l 100%FREE -n lv_clickhouse "$VG_NAME"; then
-                        log "创建lv_clickhouse失败"
+                        log "Failed to create lv_clickhouse"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_clickhouse; then
-                        log "格式化lv_clickhouse失败"
+                        log "Failed to format lv_clickhouse"
                         continue
                     fi
                     
-                    # 添加挂载点到fstab
                     echo "/dev/mapper/${VG_NAME}-lv_apps /apps xfs defaults 0 0" >> /etc/fstab
                     mkdir -p /apps
                     
-                    # 先挂载应用目录
                     if ! mount -a; then
-                        log "挂载/apps失败"
+                        log "Failed to mount /apps"
                         continue
                     fi
                     
                     echo "/dev/mapper/${VG_NAME}-lv_clickhouse /apps/data/clickhouse xfs defaults 0 0" >> /etc/fstab
                     mkdir -p /apps/data/clickhouse
                     
-                    # 重载系统服务和挂载
                     systemctl daemon-reload
                     if ! mount -a; then
-                        log "挂载/apps/data/clickhouse失败"
+                        log "Failed to mount /apps/data/clickhouse"
                         continue
                     fi
                     
-                    log "BCDW 虚拟机挂载完成"
+                    log "BCDW VM mount completed"
                     ;;
                     
                 default)
-                    log "普通虚拟机开始挂载"
+                    log "Normal VM starting mount"
                     
-                    # 创建应用逻辑卷
                     if ! lvcreate -l 100%FREE -n lv_apps "$VG_NAME"; then
-                        log "创建lv_apps失败"
+                        log "Failed to create lv_apps"
                         continue
                     fi
                     
                     if ! mkfs.xfs /dev/"$VG_NAME"/lv_apps; then
-                        log "格式化lv_apps失败"
+                        log "Failed to format lv_apps"
                         continue
                     fi
                     
-                    # 添加挂载点到fstab
                     echo "/dev/mapper/${VG_NAME}-lv_apps /apps xfs defaults 0 0" >> /etc/fstab
                     mkdir -p /apps
                     
-                    # 重载系统服务和挂载
                     systemctl daemon-reload
                     if ! mount -a; then
-                        log "挂载/apps失败"
+                        log "Failed to mount /apps"
                         continue
                     fi
                     
-                    log "普通虚拟机挂载完成"
+                    log "Normal VM mount completed"
                     ;;
             esac
             
-            # 已找到并处理了设备，跳出循环
             break
         fi
     done
-    
-    if ! $device_found; then
-        log "未找到数据盘设备，跳过挂载"
-    fi
-    
-    return 0
+
+if ! $device_found; then
+    log "No data disk device found, skipping mount"
+fi
+
+return 0
 }
 
-# 设置控制台
 set_console_ttyS0() {
-    log "启用串行控制台ttyS0"
+    log "Enabling serial console ttyS0"
     if ! systemctl enable serial-getty@ttyS0.service; then
-        log "启用串行控制台失败"
+        log "Failed to enable serial console"
         return 1
     fi
     
-    log "串行控制台设置成功，准备重启"
+    log "Serial console setup successful, preparing to reboot"
     return 0
 }
 
-# 主程序
 main() {
-    # 检查脚本是否已运行过
     if /bin/hostname | grep -wi 'Hostname'; then
-        log "主机名已设置，无需运行init.sh"
+        log "Hostname already set, no need to run init.sh"
         exit 0
     fi
     
-    # 检查配置文件
     if [[ ! -f "$CONTEXT_FILE" ]]; then
-        log "错误: 配置文件 $CONTEXT_FILE 不存在"
+        log "Error: config file $CONTEXT_FILE does not exist"
         exit 1
     fi
     
-    log "开始运行初始化脚本"
+    log "Starting initialization script"
     
-    # 设置主机名
-    log "设置主机名..."
+    log "Setting hostname..."
     set_hostname
     
-    # 设置密码
-    log "设置密码..."
+    log "Setting password..."
     set_password
     
-    # 设置网络
-    log "配置网络..."
+    log "Configuring network..."
     set_network
     
-    log "配置dns地址..."
+    log "Configuring DNS..."
     set_dns
-    # 配置自定义路由（注释掉，按需启用）
-    # log "配置路由..."
-    # route_add
     
-    # 挂载数据盘（注释掉，按需启用）
-    # log "挂载数据盘..."
-    # init_mount
-    
-    # 设置控制台并重启
-    log "设置控制台并重启..."
+    log "Setting console and rebooting..."
     set_console_ttyS0
     
-    log "初始化完成，系统将重启"
+    log "Initialization completed, system will reboot"
     reboot
 }
 
-# 执行主程序
 main
+
