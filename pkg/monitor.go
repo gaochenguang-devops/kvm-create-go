@@ -61,8 +61,8 @@ func pingHost(ip string, timeoutMs int) (bool, time.Duration, error) {
 		// Windows系统下的ping命令 - 使用传入的超时值
 		cmd = exec.Command("ping", "-n", "1", "-w", fmt.Sprintf("%d", timeoutMs), ip)
 	} else {
-		// Linux/Unix系统下的ping命令 - 使用传入的超时值(秒)
-		cmd = exec.Command("ping", "-c", "1", "-W", fmt.Sprintf("%.1f", float64(timeoutMs)/1000), ip)
+		// Linux/Unix系统下的ping命令 - 使用传入的超时值(毫秒)
+		cmd = exec.Command("ping", "-c", "1", "-W", fmt.Sprintf("%d", timeoutMs), ip)
 	}
 
 	// 记录开始时间
@@ -84,7 +84,7 @@ func pingHost(ip string, timeoutMs int) (bool, time.Duration, error) {
 	if runtime.GOOS == "windows" {
 		return strings.Contains(outputStr, "TTL="), latency, nil
 	} else {
-		return strings.Contains(outputStr, " 0% packet loss"), latency, nil
+		return strings.Contains(outputStr, "0% packet loss"), latency, nil
 	}
 }
 
