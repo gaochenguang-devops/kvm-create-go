@@ -1715,13 +1715,14 @@ func ObtainVmFromExcel(excel string) (map[string][]variable.Vm, error) {
 		}
 		vm.Cpu = cpuValue
 
-		// 解析内存配置（单位：MB，需要转换为KB）
+		// 解析内存配置（单位：GB，需要转换为KB）
 		memValue, err := strconv.Atoi(CleanField(row[4]))
 		if err != nil {
 			logger.Log.Warnf("第%d行内存配置无效: %s，跳过该行", i+1, row[4])
 			continue
 		}
-		vm.Mem = memValue * 1048576
+		// 1GB = 1024MB = 1048576KB
+		vm.Mem = memValue * 1024 * 1024
 
 		// 解析系统盘配置
 		osDiskValue, err := strconv.Atoi(CleanField(row[5]))
