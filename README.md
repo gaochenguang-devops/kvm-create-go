@@ -126,6 +126,25 @@
 
 ### 创建虚拟机
 
+准备好`parameter.xlsx`配置文件后，执行以下命令创建虚拟机：
+
+```bash
+# Linux系统
+./kvm-create-go create -y -p "您的密码" -c 2
+
+# Windows系统
+.\kvm-create-go.exe create -y -p "您的密码" -c 2
+```
+
+常用参数：
+- `-y, --yes`：自动确认，无需交互
+- `-p, --password`：SSH密码（必需）
+- `-c, --concurrency`：并发数量，默认为1
+- `-l, --limit`：限定特定主机IP（可选）
+- `-F, --force`：强制创建，忽略冲突检查（可选）
+- `--config`：指定配置文件路径，默认为`./parameter.xlsx`（可选）
+- `-s, --secret`：使用SSH密钥认证（可选）
+
 ### 安装KVM环境
 
 为宿主机自动安装KVM环境：
@@ -196,9 +215,12 @@
 .\kvm-create-go.exe delete -y -p "您的密码"
 ```
 
-可以使用`-l`参数限定特定主机：
+可以使用`-l`参数限定特定主机，或使用`--config`指定配置文件：
 ```bash
 .\kvm-create-go.exe delete -y -p "密码" -l "192.168.10.100"
+
+# 使用自定义配置文件删除
+.\kvm-create-go.exe delete -y -p "密码" --config "parameter2.xlsx"
 ```
 
 
@@ -275,6 +297,9 @@
 
 # 检查虚拟机是否已创建
 .\kvm-create-go.exe check -t created -H all -u root -p password
+
+# 使用自定义配置文件检查
+.\kvm-create-go.exe check -t all -H all --config "parameter2.xlsx"
 ```
 
 命令参数说明：
@@ -289,6 +314,7 @@
 - `-p, --password`：SSH密码（当`-t created`时需要）
 - `-P, --port`：SSH端口（当`-t created`时需要）
 - `-s, --Secret`：是否使用SSH密钥认证（当`-t created`时需要）
+- `--config`：指定配置文件路径，默认为`./parameter.xlsx`（可选）
 
 ## 配置说明
 
@@ -323,7 +349,7 @@
 | CPU | CPU核心数 | 4 |
 | 内存(MB) | 内存大小(MB) | 8192 |
 | 系统盘(GB) | 系统盘大小(GB) | 100 |
-| 数据盘(GB) | 数据盘大小(GB)，0表示不创建 | 200 |
+| 数据盘(TB，按1T=1024GB计算，) | 数据盘大小，单位为TB，0表示不创建 | 0.5 |
 | IP地址 | 虚拟机IP地址 | 192.168.20.10 |
 | VLAN | VLAN ID | 20 |
 | 网关 | 网关地址 | 192.168.20.1 |
@@ -423,7 +449,10 @@ sh mac.sh 10  # 生成10个MAC地址
 ## 常见问题
 
 1. **问题**：执行命令时提示找不到parameter.xlsx
-   **解决方法**：确认当前目录下有parameter.xlsx文件，或者使用`--config`参数指定配置文件位置
+   **解决方法**：确认当前目录下有parameter.xlsx文件。如果配置文件名称不同，可使用`--config`参数指定：
+   ```bash
+   ./kvm-create-go create -y -p "password" --config "parameter2.xlsx"
+   ```
 
 2. **问题**：SSH连接失败
    **解决方法**：检查IP地址、用户名、密码是否正确，确认SSH服务是否正常运行，以及端口是否开放
