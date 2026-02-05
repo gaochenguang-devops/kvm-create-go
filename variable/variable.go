@@ -61,9 +61,12 @@ type Commands struct {
 }
 
 const X86_tem = `{{if contains .Os "arm"}}
-<domain type='kvm'>
+<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
     <name>{{.Hostname}}</name>
     <vcpu>{{.Cpu}}</vcpu>
+	<cputune>
+        <shares>16384</shares>
+    </cputune>
     <memory>{{.Mem}}</memory>
     <os>
         <type arch='aarch64' machine='virt-4.1'>hvm</type>
@@ -74,19 +77,19 @@ const X86_tem = `{{if contains .Os "arm"}}
     <devices>
         <emulator>/usr/libexec/qemu-kvm</emulator>
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.0'/>
             <target dev='vda'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
         <disk type='file' device='cdrom'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.1'/>
             <target dev='hdc' bus='scsi'/>
             <readonly/>
             <driver name='qemu' type='raw'/>
         </disk>
         {{if .Data_disk}}
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.2'/>
             <target dev='vdb'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
@@ -115,7 +118,7 @@ const X86_tem = `{{if contains .Os "arm"}}
     <clock offset='localtime'/>
 </domain>
  {{else}}
-<domain type='kvm'>
+<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'>
     <name>{{.Hostname}}</name>
     <vcpu>{{.Cpu}}</vcpu>
     <cputune>
@@ -130,19 +133,19 @@ const X86_tem = `{{if contains .Os "arm"}}
     <devices>
         <emulator>/usr/libexec/qemu-kvm</emulator>
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.0'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.0'/>
             <target dev='vda'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>
         <disk type='file' device='cdrom'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.1'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.1'/>
             <target dev='hdc'/>
             <readonly/>
             <driver name='qemu' type='raw'/>
         </disk>
         {{if .Data_disk}}
         <disk type='file' device='disk'>
-            <source file='/apps/vmimages/{{.Hostname}}/DISK.2'/>
+            <source file='/apps/vmimages/{{.Hostname}}/disk.2'/>
             <target dev='vdb'/>
             <driver name='qemu' type='qcow2' cache='none'/>
         </disk>

@@ -489,7 +489,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 	remote_vm_deploy := remote_vm_dir + "/" + "deployment.0"
 	remote_vm_net := remote_vm_deploy_init + "/" + "context.txt"
 	remote_vm_deploy_init_sh := remote_vm_deploy_init + "init.sh"
-	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/DISK.1"
+	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/disk.1"
 
 	vmLogger.WithFields(logrus.Fields{
 		"dir":  remote_vm_dir,
@@ -567,7 +567,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 			return "", fmt.Errorf("镜像传输失败:%v", err)
 		}
 		vmLogger.WithField("os", Os).Info("镜像传输完成")
-		remote_vm_sys_disk := remote_vm_dir + "/DISK.0"
+		remote_vm_sys_disk := remote_vm_dir + "/disk.0"
 		err = IsFileOrDirExist(ssh_client, remote_vm_sys_disk)
 		if err == nil {
 			vmLogger.WithField("disk", remote_vm_sys_disk).Warn("系统盘已存在")
@@ -589,7 +589,7 @@ func singleCreate(ssh_client *ssh.Client, host string, vm variable.Vm) (string, 
 
 		// 判断是否需要数据盘
 		if vm.Data_disk != 0 {
-			remote_vm_data_disk := remote_vm_dir + "/DISK.2"
+			remote_vm_data_disk := remote_vm_dir + "/disk.2"
 			err = IsFileOrDirExist(ssh_client, remote_vm_data_disk)
 			if err == nil {
 				vmLogger.WithField("disk", remote_vm_data_disk).Info("数据盘已存在")

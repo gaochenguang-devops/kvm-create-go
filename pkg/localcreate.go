@@ -329,7 +329,7 @@ func localCreateVM(host string, vm variable.Vm) (string, error) {
 	remote_vm_deploy := remote_vm_dir + "/" + "deployment.0"
 	remote_vm_net := remote_vm_deploy_init + "/" + "context.txt"
 	remote_vm_deploy_init_sh := remote_vm_deploy_init + "init.sh"
-	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/DISK.1"
+	remote_vm_deploy_iso_init_sh := remote_vm_dir + "/disk.1"
 
 	judge := "sudo /usr/bin/virsh list --all |grep -w " + vm.Hostname + " | wc -l"
 	info, stderr, err := ExecCmdLocally(judge)
@@ -410,7 +410,7 @@ func localCreateVM(host string, vm variable.Vm) (string, error) {
 		}
 
 		// 创建系统盘
-		remote_vm_sys_disk := remote_vm_dir + "/DISK.0"
+		remote_vm_sys_disk := remote_vm_dir + "/disk.0"
 		err = LocalIsFileOrDirExists(remote_vm_sys_disk)
 		if err != nil {
 			cmd := "sudo /usr/bin/cp -a " + variable.Remote_vm_cache_dir + Os + " " + remote_vm_sys_disk
@@ -431,7 +431,7 @@ func localCreateVM(host string, vm variable.Vm) (string, error) {
 		}
 
 		// 创建数据盘
-		remote_vm_data_disk := remote_vm_dir + "/DISK.2"
+		remote_vm_data_disk := remote_vm_dir + "/disk.2"
 		if vm.Data_disk > 0 {
 			err = LocalIsFileOrDirExists(remote_vm_data_disk)
 			if err != nil {
