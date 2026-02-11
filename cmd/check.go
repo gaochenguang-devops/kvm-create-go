@@ -173,7 +173,7 @@ func CheckCmd() *cobra.Command {
 	cmd.Flags().IntVarP(&checkOpts.Concurrency, "concurrency", "c", 20, "并发检测数量")
 	cmd.Flags().StringVarP(&checkOpts.Type, "type", "t", "all", "检测类型: pm(仅宿主机), vm(仅虚拟机), all(宿主机和虚拟机), created(检测虚拟机是否已创建)")
 	cmd.Flags().StringVar(&checkOpts.Format, "format", "text", "输出格式: text, json (暂未实现)")
-	cmd.Flags().IntVar(&checkOpts.Timeout, "timeout", 500, "Ping超时时间(毫秒)")
+	cmd.Flags().IntVar(&checkOpts.Timeout, "timeout", 5, "Ping超时时间")
 	cmd.Flags().StringVarP(&checkOpts.User, "user", "u", "root", "SSH用户名(当type=created时使用)")
 	cmd.Flags().StringVarP(&checkOpts.Password, "password", "p", "1", "SSH密码(当type=created时使用)")
 	cmd.Flags().IntVarP(&checkOpts.Port, "port", "P", 22, "SSH端口(当type=created时使用)")
