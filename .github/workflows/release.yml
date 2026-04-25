@@ -1,0 +1,107 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build archives
+        shell: bash
+        env:
+          VERSION: ${{ github.ref_name }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+
+          BUILD_DATE="$(date -u +"%Y-%m-%dT%H:%M:%SZ")"
+          mkdir -p dist
+
+          build_target() {
+            local goos="$1"
+            local goarch="$2"
+            local archive_os="$3"
+            local binary_ext="$4"
+            local archive_ext="$5"
+            local arch_label
+            local archive_base
+            local package_dir
+
+            case "$goarch" in
+              amd64) arch_label="x86_64" ;;
+              arm64) arch_label="aarch64" ;;
+              386) arch_label="i386" ;;
+              arm) arch_label="armv7" ;;
+              *) arch_label="$goarch" ;;
+            esac
+
+            archive_base="kvm-create-go_${VERSION}_${archive_os}_${arch_label}"
+            package_dir="dist/${archive_base}"
+
+            rm -rf "${package_dir}"
+            mkdir -p "${package_dir}/files" "${package_dir}/init"
+
+            GOOS="${goos}" GOARCH="${goarch}" CGO_ENABLED=0 go build -trimpath \
+              -ldflags "-s -w -X vm/version.version=${VERSION} -X vm/version.buildDate=${BUILD_DATE} -X vm/version.commit=${COMMIT_SHA}" \
+              -o "${package_dir}/kvm-create-go${binary_ext}" .
+
+            cp README.md LICENSE parameter.xlsx mac.sh mac.exe "${package_dir}/"
+            cp -R files/. "${package_dir}/files/"
+            cp -R init/. "${package_dir}/init/"
+
+            if [ "${archive_ext}" = "zip" ]; then
+              (
+                cd dist
+                zip -rq "${archive_base}.zip" "${archive_base}"
+              )
+            else
+              tar -C dist -czf "dist/${archive_base}.tar.gz" "${archive_base}"
+            fi
+
+            rm -rf "${package_dir}"
+          }
+
+          build_target linux amd64 linux "" tar.gz
+          build_target linux arm64 linux "" tar.gz
+          build_target windows amd64 windows ".exe" zip
+          build_target darwin amd64 macos "" tar.gz
+          build_target darwin arm64 macos "" tar.gz
+
+      - name: Generate checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd dist
+          mapfile -t archives < <(find . -maxdepth 1 -type f \( -name "*.tar.gz" -o -name "*.zip" \) -printf "%f\n" | sort)
+          sha256sum "${archives[@]}" > checksums.txt
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/checksums.txt
